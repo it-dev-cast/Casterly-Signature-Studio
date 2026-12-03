@@ -220,7 +220,7 @@ def test_existing_employee_photo_that_breaks_the_rules_keeps_working(client, db,
                       headers=admin_headers).status_code == 200
 
 
-def test_photos_from_nexusauth_are_exempt(db, tmp_path, monkeypatch):
+def test_photos_from_core_are_exempt(db, tmp_path, monkeypatch):
     from app.core.config import get_settings
     from app.services.nexus_sync import sync_employees
     from tests.test_nexus_sync import FakeNexus, employee_by_email, nexus_employee

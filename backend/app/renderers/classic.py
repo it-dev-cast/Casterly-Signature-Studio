@@ -30,7 +30,7 @@ SEP = '<span style="color:#D1D5DB;">&nbsp;|&nbsp;</span>'
 ADDRESS_SIZE = 11
 ADDRESS_LINE = 15
 ADDRESS_GAP = 4  # between the banner (or the contact lines) and the address
-# Anything longer than two lines (a long custom "Other" address in nexusAuth) is shortened with
+# Anything longer than two lines (a long custom "Other" address in Nexus Core) is shortened with
 # "…": Outlook ignores max-height/overflow. ~5.1px per character at 11px Arial.
 ADDRESS_CHAR_PX = 5.1
 

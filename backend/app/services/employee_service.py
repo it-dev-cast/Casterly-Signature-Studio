@@ -1,6 +1,7 @@
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.errors import AppError, bad_request, conflict, not_found
 from app.core.security import hash_password
 from app.database.models import AuditAction, Employee, OutlookAddinStatus, User, UserRole
@@ -110,6 +111,9 @@ def _sync_login(db: Session, employee: Employee, password: str | None) -> None:
 
 
 def create_employee(db: Session, data: EmployeeCreate, actor: User) -> Employee:
+    # Employees come only from Nexus Core once the Core sync is set up (CAS-IT-SIG-2026-001).
+    if get_settings().nexus_enabled:
+        raise conflict("EMPLOYEES_FROM_CORE", "Employees are added in Nexus Core and appear here automatically.")
     _ensure_unique(db, data)
     if data.profile_photo_url:
         check_new_image_ref(data.profile_photo_url, "photo")
@@ -126,11 +130,11 @@ def create_employee(db: Session, data: EmployeeCreate, actor: User) -> Employee:
     return employee
 
 
-_NEXUS_MANAGED_MSG = "This employee is managed in nexusAuth. Make this change in nexusAuth; it syncs here automatically."
+_NEXUS_MANAGED_MSG = "This employee is managed in Nexus Core. Make this change in Nexus Core; it syncs here automatically."
 
 
 def _keep_nexus_fields(employee: Employee, data: EmployeeUpdate) -> EmployeeUpdate:
-    """For a nexusAuth-linked employee, nexusAuth's values win for every synced field."""
+    """For a Nexus Core-linked employee, Nexus Core's values win for every synced field."""
     if not employee.managed_by_nexus:
         return data
     from app.services.nexus_sync import NEXUS_PHOTO_PREFIX, SYNCED_FIELDS
@@ -138,7 +142,7 @@ def _keep_nexus_fields(employee: Employee, data: EmployeeUpdate) -> EmployeeUpda
     editable = type(data).model_fields
     kept = {name: getattr(employee, name) for name in SYNCED_FIELDS if name in editable}
     if (employee.profile_photo_url or "").startswith(NEXUS_PHOTO_PREFIX):
-        kept["profile_photo_url"] = employee.profile_photo_url  # the photo comes from nexusAuth
+        kept["profile_photo_url"] = employee.profile_photo_url  # the photo comes from Nexus Core
     return data.model_copy(update=kept)
 
 
@@ -148,7 +152,7 @@ def update_employee(db: Session, employee_id: int, data: EmployeeUpdate, actor: 
     _ensure_unique(db, data, exclude_id=employee.id)
     if employee.user_id == actor.id and not data.is_active:
         raise bad_request("CANNOT_DEACTIVATE_SELF", "You cannot deactivate your own account.")
-    # Only a new photo is checked: an older one (or one from nexusAuth) keeps working.
+    # Only a new photo is checked: an older one (or one from Nexus Core) keeps working.
     if data.profile_photo_url and data.profile_photo_url != employee.profile_photo_url:
         check_new_image_ref(data.profile_photo_url, "photo")
     was_active = employee.is_active
@@ -178,7 +182,7 @@ def _record_status(db: Session, employee: Employee, actor: User) -> None:
 def set_status(db: Session, employee_id: int, is_active: bool, actor: User) -> Employee:
     employee = get_employee(db, employee_id)
     if employee.managed_by_nexus and employee.is_active != is_active:
-        raise conflict("MANAGED_BY_NEXUSAUTH", _NEXUS_MANAGED_MSG)
+        raise conflict("MANAGED_BY_CORE", _NEXUS_MANAGED_MSG)
     if employee.user_id == actor.id and not is_active:
         raise bad_request("CANNOT_DEACTIVATE_SELF", "You cannot deactivate your own account.")
     if employee.is_active != is_active:
@@ -194,7 +198,7 @@ def set_status(db: Session, employee_id: int, is_active: bool, actor: User) -> E
 def delete_employee(db: Session, employee_id: int, actor: User) -> None:
     employee = get_employee(db, employee_id)
     if employee.managed_by_nexus:
-        raise conflict("MANAGED_BY_NEXUSAUTH", _NEXUS_MANAGED_MSG)
+        raise conflict("MANAGED_BY_CORE", _NEXUS_MANAGED_MSG)
     if employee.user_id == actor.id:
         raise AppError(400, "CANNOT_DELETE_SELF", "You cannot delete your own account.")
     user = employee.user

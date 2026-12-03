@@ -64,7 +64,7 @@ def _open_image(data: bytes) -> tuple[str, tuple[int, int]]:
 def validate_image(data: bytes) -> str:
     """Return the file extension for a valid image, otherwise raise.
 
-    The general check, without the per-kind upload rules: used for photos copied from nexusAuth,
+    The general check, without the per-kind upload rules: used for photos copied from Nexus Core,
     which is the source of truth for them.
     """
     settings = get_settings()

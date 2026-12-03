@@ -32,7 +32,7 @@ export interface Employee {
   other_social_url: string | null
   is_active: boolean
   has_login: boolean
-  /** Kept in sync from nexusAuth; the synced fields can only be changed there. */
+  /** Kept in sync from Nexus Core; the synced fields can only be changed there. */
   managed_by_nexus: boolean
   nexus_employee_id: number | null
   nexus_synced_at: string | null
@@ -40,7 +40,7 @@ export interface Employee {
   updated_at: string
 }
 
-/** Employee fields owned by nexusAuth for a synced employee. */
+/** Employee fields owned by Nexus Core for a synced employee. */
 export const NEXUS_SYNCED_FIELDS = [
   'employee_code', 'first_name', 'last_name', 'designation', 'department', 'company', 'email', 'phone',
   'linkedin_url', 'address', 'is_active',

@@ -1,4 +1,4 @@
-"""nexusAuth -> Signature Studio employee sync, against a fake nexusAuth API."""
+"""Nexus Core -> Signature Studio employee sync, against a fake Nexus Core API."""
 import json
 
 import httpx
@@ -24,12 +24,12 @@ def nexus_employee(nexus_id, email, **overrides):
 
 
 class FakeNexus:
-    """Just enough of nexusAuth's API: login, refresh, paged employees and companies."""
+    """Just enough of Nexus Core's API: login, refresh, paged employees and companies."""
 
     def __init__(self, employees, password="nexus-pass", files=None):
         self.employees = employees
         self.password = password
-        self.files = files or {}  # path -> bytes nexusAuth serves publicly (uploaded photos)
+        self.files = files or {}  # path -> bytes Nexus Core serves publicly (uploaded photos)
         self.logins = 0
         self.expired = False
         self.requests = []
@@ -37,7 +37,7 @@ class FakeNexus:
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append((request.method, request.url.path, dict(request.url.params)))
         path = request.url.path
-        if path.startswith("/uploads/"):  # public, no token needed (like nexusAuth's StaticFiles mount)
+        if path.startswith("/uploads/"):  # public, no token needed (like Nexus Core's StaticFiles mount)
             return httpx.Response(200, content=self.files[path]) if path in self.files else httpx.Response(404)
         if path == "/api/v1/auth/login":
             body = json.loads(request.content)
@@ -146,7 +146,7 @@ def test_paging_and_token_renewal(db):
     assert sync_employees(db, client).created == 250
     offsets = [p["offset"] for m, path, p in fake.requests if path == "/api/v1/employees"]
     assert offsets == ["0", "100", "200"]
-    fake.expired = True  # token revoked in nexusAuth: the client signs in again once
+    fake.expired = True  # token revoked in Nexus Core: the client signs in again once
     assert sync_employees(db, client).ok and fake.logins == 2
 
 
@@ -187,10 +187,10 @@ def test_address_syncs_from_nexus_and_older_versions_never_wipe_it(db):
     fake = FakeNexus([nexus_employee(1, "ravi@casterly.com", address="  No. 12, MG Road \n\n Bengaluru ")])
     sync_employees(db, fake.client())
     assert employee_by_email(db, "ravi@casterly.com").address == "No. 12, MG Road\nBengaluru"
-    fake.employees = [nexus_employee(1, "ravi@casterly.com")]  # a nexusAuth without the address field
+    fake.employees = [nexus_employee(1, "ravi@casterly.com")]  # a Nexus Core without the address field
     sync_employees(db, fake.client())
     assert employee_by_email(db, "ravi@casterly.com").address == "No. 12, MG Road\nBengaluru"
-    fake.employees = [nexus_employee(1, "ravi@casterly.com", address=None)]  # cleared in nexusAuth
+    fake.employees = [nexus_employee(1, "ravi@casterly.com", address=None)]  # cleared in Nexus Core
     sync_employees(db, fake.client())
     assert employee_by_email(db, "ravi@casterly.com").address is None
 
@@ -205,7 +205,7 @@ def test_synced_fields_are_locked_in_signature_studio(client, db, admin_headers)
     data = r.json()["data"]
     assert (data["employee_code"], data["first_name"], data["email"]) == ("CN0001", "Ravi", "ravi@casterly.com")
     assert data["mobile"] == "+91 91111 22222" and data["managed_by_nexus"] is True
-    assert client.delete(f"/api/employees/{ravi.id}", headers=admin_headers).json()["error"]["code"] == "MANAGED_BY_NEXUSAUTH"
+    assert client.delete(f"/api/employees/{ravi.id}", headers=admin_headers).json()["error"]["code"] == "MANAGED_BY_CORE"
     r = client.patch(f"/api/employees/{ravi.id}/status", json={"is_active": False}, headers=admin_headers)
     assert r.status_code == 409
 
@@ -213,15 +213,15 @@ def test_synced_fields_are_locked_in_signature_studio(client, db, admin_headers)
 def test_sync_is_audited(db):
     sync_employees(db, FakeNexus([nexus_employee(1, "ravi@casterly.com")]).client())
     log = db.scalar(select(AuditLog).where(AuditLog.entity_type == "employee"))
-    assert "from nexusAuth" in log.description and log.user_id is None
+    assert "from Nexus Core" in log.description and log.user_id is None
 
 
 def test_integration_endpoints(client, admin_headers, john_headers):
-    status = client.get("/api/integrations/nexusauth", headers=admin_headers).json()["data"]
+    status = client.get("/api/integrations/core", headers=admin_headers).json()["data"]
     assert status["enabled"] is False and "email" in status["synced_fields"]
-    r = client.post("/api/integrations/nexusauth/sync", headers=admin_headers)
-    assert r.status_code == 409 and r.json()["error"]["code"] == "NEXUSAUTH_NOT_CONFIGURED"
-    assert client.get("/api/integrations/nexusauth", headers=john_headers).status_code == 403
+    r = client.post("/api/integrations/core/sync", headers=admin_headers)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "CORE_SYNC_NOT_CONFIGURED"
+    assert client.get("/api/integrations/core", headers=john_headers).status_code == 403
 
 
 @pytest.fixture(autouse=True)
@@ -300,8 +300,8 @@ def test_bad_or_missing_nexus_photos_never_break_the_sync(db, uploads):
     assert employee_by_email(db, "d@casterly.com").profile_photo_url == "https://cdn.example.com/d.jpg"
     text = " ".join(report.problems)
     assert "a@casterly.com could not be copied" in text and "HTTP 404" in text
-    assert "b@casterly.com in nexusAuth was not used" in text
-    assert "c@casterly.com in nexusAuth was not used: unexpected location" in text
+    assert "b@casterly.com in Nexus Core was not used" in text
+    assert "c@casterly.com in Nexus Core was not used: unexpected location" in text
     assert not any(path.startswith("/api/v1/..") for _, path, _ in fake.requests)
 
 

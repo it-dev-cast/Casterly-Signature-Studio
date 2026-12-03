@@ -95,7 +95,7 @@ class EmployeeRead(ORMModel):
     phone: str | None
     mobile: str | None
     website: str | None
-    address: str | None = None  # read-only here: set only by the nexusAuth sync
+    address: str | None = None  # read-only here: set only by the Nexus Core sync
     profile_photo_url: str | None
     linkedin_url: str | None
     twitter_url: str | None

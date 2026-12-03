@@ -11,7 +11,7 @@ import { SelectField } from '../../components/ui/Field'
 import { Avatar, PageHeader, Pagination, table } from '../../components/ui/Misc'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/States'
 import { useToast } from '../../components/ui/Toast'
-import { useDepartments, useEmployeeMutations, useEmployees } from '../../hooks/queries'
+import { useDepartments, useEmployeeMutations, useEmployees, useNexusSync } from '../../hooks/queries'
 import { useDebounce } from '../../hooks/useDebounce'
 import type { Employee } from '../../types/api'
 import { friendlyError } from '../../utils/errors'
@@ -27,6 +27,9 @@ export function EmployeesPage() {
   const q = useDebounce(search.trim(), 300)
 
   const employees = useEmployees({ q, department, status, page, page_size: PAGE_SIZE })
+  const coreSync = useNexusSync().status.data
+  // Until the status is known, assume Core: never offer local adding by mistake.
+  const fromCore = coreSync ? coreSync.enabled : true
   const departments = useDepartments()
   const { setStatus: setStatusMutation, remove: removeMutation } = useEmployeeMutations()
 
@@ -74,9 +77,12 @@ export function EmployeesPage() {
         title="Employees"
         description="Personal details used to generate each employee's signature."
         actions={
-          <Button icon={<Plus className="h-4 w-4" />} onClick={() => { setEditing(null); setFormOpen(true) }}>
-            Add Employee
-          </Button>
+          // Employees come only from Nexus Core once its sync is set up; local adding is for setups without Core.
+          !fromCore && (
+            <Button icon={<Plus className="h-4 w-4" />} onClick={() => { setEditing(null); setFormOpen(true) }}>
+              Add Employee
+            </Button>
+          )
         }
       />
 
@@ -127,9 +133,9 @@ export function EmployeesPage() {
         ) : items.length === 0 ? (
           <EmptyState
             title="No employees found."
-            description={filtered ? 'Try a different search or filter.' : 'Add your first employee to generate their signature.'}
+            description={filtered ? 'Try a different search or filter.' : fromCore ? 'Employees added in Nexus Core appear here automatically.' : 'Add your first employee to generate their signature.'}
             action={
-              !filtered && (
+              !filtered && !fromCore && (
                 <Button icon={<UserPlus className="h-4 w-4" />} onClick={() => setFormOpen(true)}>
                   Add Employee
                 </Button>
@@ -170,7 +176,7 @@ export function EmployeesPage() {
                       <td className={table.td}>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <ActiveBadge active={e.is_active} />
-                          {e.managed_by_nexus && <Badge tone="blue">nexusAuth</Badge>}
+                          {e.managed_by_nexus && <Badge tone="blue">Nexus Core</Badge>}
                         </div>
                       </td>
                       <td className={`${table.td} whitespace-nowrap text-right`}>
@@ -185,7 +191,7 @@ export function EmployeesPage() {
                         <IconButton label={`Edit ${e.full_name}`} onClick={() => { setEditing(e); setFormOpen(true) }}>
                           <Pencil className="h-4 w-4" />
                         </IconButton>
-                        {/* A nexusAuth employee is activated, exited and deleted in nexusAuth. */}
+                        {/* A Nexus Core employee is activated, exited and deleted in Nexus Core. */}
                         {!e.managed_by_nexus && (
                           <>
                             <IconButton

@@ -1,7 +1,7 @@
 # Starts the Casterly stack on this PC and publishes Signature Studio to the internet.
 # Run it with start-local.cmd (double-click).
 #
-#   nexusAuth                       http://localhost:8000/ui    employee data
+#   Nexus Core                      http://localhost:8000/ui    employee data
 #   Signature Studio admin app      http://localhost:5173       open this one (private, this PC only)
 #   Signature Studio admin backend  http://localhost:8001       private, this PC only
 #   Public gateway                  http://localhost:8090       ONLY the public routes: setup pages, Outlook add-in
@@ -61,7 +61,7 @@ if (-not (Test-Port 5432)) {
 }
 
 # 0. The frontend must proxy to the Signature Studio backend (8001). Without this line Vite falls back
-#    to port 8000 - nexusAuth - and the site can't sign in. Repair it if the file was emptied.
+#    to port 8000 - Nexus Core - and the site can't sign in. Repair it if the file was emptied.
 $frontendEnv = Join-Path $studio 'frontend\.env'
 $feText = if (Test-Path $frontendEnv) { [IO.File]::ReadAllText($frontendEnv) } else { '' }
 if ($feText -notmatch '(?m)^VITE_BACKEND_PROXY_TARGET=http://localhost:8001\s*$') {
@@ -72,9 +72,9 @@ if ($feText -notmatch '(?m)^VITE_BACKEND_PROXY_TARGET=http://localhost:8001\s*$'
     Stop-Port 5173  # Vite only reads .env when it starts
 }
 
-# 1. nexusAuth
+# 1. Nexus Core
 if (-not (Test-Port 8000)) {
-    Start-Server 'nexusAuth :8000' $nexusAuth '.venv\Scripts\python -m uvicorn main:app --reload --port 8000'
+    Start-Server 'Nexus Core :8000' $nexusAuth '.venv\Scripts\python -m uvicorn main:app --reload --port 8000'
 }
 
 # 2. The public address

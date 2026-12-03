@@ -41,10 +41,10 @@ services:
     volumes:
       - uploads:/app/uploads
     extra_hosts:
-      # nexusAuth employee sync: nexusAuth is published by the host nginx on port 8300.
+      # Nexus Core employee sync: Nexus Core is published by the host nginx on port 8300.
       - "host.docker.internal:host-gateway"
     ports:
-      # 8200 is taken by nexusAuth on this server.
+      # 8200 is taken by Nexus Core on this server.
       - "127.0.0.1:8210:8000"
     networks:
       signature_studio_internal:

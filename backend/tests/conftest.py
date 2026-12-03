@@ -34,7 +34,7 @@ os.environ["SECRET_KEY"] = "test-secret-key-for-pytest-only-0123456789abcdef"
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL  # the app's own engine must never reach the real database
 os.environ["PUBLIC_BASE_URL"] = "https://sig.test"
 os.environ["UPLOAD_DIR"] = _UPLOADS
-os.environ["NEXUSAUTH_URL"] = ""  # no background sync in tests
+os.environ["CORE_BASE_URL"] = ""  # no background sync in tests
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

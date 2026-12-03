@@ -6,7 +6,7 @@ import { formatDateTime } from '../../utils/format'
 import { Button } from '../ui/Button'
 import { useToast } from '../ui/Toast'
 
-/** Shows how the nexusAuth employee sync is doing, with a "Sync now" button. */
+/** Shows how the Nexus Core employee sync is doing, with a "Sync now" button. */
 export function NexusSyncBar() {
   const toast = useToast()
   const { status, syncNow, refreshEmployees } = useNexusSync()
@@ -25,9 +25,8 @@ export function NexusSyncBar() {
   if (!data.enabled) {
     return (
       <p className="mb-4 rounded-lg border border-slate-200 bg-surface px-4 py-2.5 text-sm text-slate-500">
-        nexusAuth sync is off. To load employees from nexusAuth automatically, add <code className="font-mono text-xs">NEXUSAUTH_URL</code>,{' '}
-        <code className="font-mono text-xs">NEXUSAUTH_EMAIL</code> and <code className="font-mono text-xs">NEXUSAUTH_PASSWORD</code> to{' '}
-        <code className="font-mono text-xs">backend/.env</code> and restart the server.
+        Nexus Core sync is off. To load employees from Nexus Core automatically, set <code className="font-mono text-xs">CORE_BASE_URL</code>,{' '}
+        <code className="font-mono text-xs">CORE_CLIENT_ID</code> and <code className="font-mono text-xs">CORE_CLIENT_SECRET</code> (a Nexus Core service account) and restart the server.
       </p>
     )
   }
@@ -41,10 +40,10 @@ export function NexusSyncBar() {
       if (r?.error) toast.error(r.error)
       else if (r) {
         const changes = r.created + r.updated + r.deactivated
-        toast.success(changes ? `Synced: ${r.created} added, ${r.updated} updated, ${r.deactivated} deactivated.` : 'Already up to date with nexusAuth.')
+        toast.success(changes ? `Synced: ${r.created} added, ${r.updated} updated, ${r.deactivated} deactivated.` : 'Already up to date with Nexus Core.')
       }
     } catch (err) {
-      toast.error(friendlyError(err, 'Could not sync with nexusAuth.'))
+      toast.error(friendlyError(err, 'Could not sync with Nexus Core.'))
     }
   }
 
@@ -52,7 +51,7 @@ export function NexusSyncBar() {
     <div
       className={`mb-4 rounded-lg border px-4 py-3 text-sm ${failed ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-brand-200 bg-brand-50 text-brand-900'}`}
       role="status"
-      aria-label="nexusAuth sync"
+      aria-label="Nexus Core sync"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-start gap-2.5">
@@ -60,7 +59,7 @@ export function NexusSyncBar() {
           <div className="min-w-0">
             {failed ? (
               <>
-                <p className="font-medium">nexusAuth sync failed</p>
+                <p className="font-medium">Nexus Core sync failed</p>
                 <p className="text-xs">
                   {run!.error}
                   {data.paused && ' Automatic sync is paused so the account is not locked; fix the details and press Sync now.'}
@@ -68,10 +67,10 @@ export function NexusSyncBar() {
               </>
             ) : (
               <>
-                <p className="font-medium">Employees sync automatically from nexusAuth</p>
+                <p className="font-medium">Employees sync automatically from Nexus Core</p>
                 <p className="text-xs opacity-80">
-                  {run ? `${run.total_remote} employees in nexusAuth · last checked ${formatDateTime(run.finished_at)}` : 'Waiting for the first sync…'}
-                  {` · checks every ${data.interval_seconds}s. Names, IDs, emails, designation, department, phone, LinkedIn, address and status are edited in nexusAuth.`}
+                  {run ? `${run.total_remote} employees in Nexus Core · last checked ${formatDateTime(run.finished_at)}` : 'Waiting for the first sync…'}
+                  {` · re-checked every ${Math.round(data.interval_seconds / 60)} min, changes arrive at once. Names, IDs, emails, designation, department, phone, LinkedIn, address and status are edited in Nexus Core.`}
                 </p>
               </>
             )}

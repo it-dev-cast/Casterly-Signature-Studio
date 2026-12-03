@@ -228,3 +228,15 @@ def test_theme_from_core(client, monkeypatch):
     assert core_theme.current_theme(transport=down, now=2000.0)["version"] == 3
     assert client.get("/api/theme").json()["data"]["source"] == "core"
     core_theme.clear_cache()
+
+
+def test_no_local_employees_when_core_sync_is_on(client, admin_headers, monkeypatch):
+    s = get_settings()
+    monkeypatch.setattr(s, "core_base_url", "https://core.test")
+    monkeypatch.setattr(s, "core_client_id", "cid")
+    monkeypatch.setattr(s, "core_client_secret", "sec")
+    body = {"employee_code": "E9", "first_name": "A", "last_name": "B", "designation": "X", "email": "ab@casterly.com"}
+    r = client.post("/api/employees", json=body, headers=admin_headers)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "EMPLOYEES_FROM_CORE"
+    status = client.get("/api/integrations/core", headers=admin_headers).json()["data"]
+    assert status["enabled"] is True and status["auth"] == "service_account" and status["interval_seconds"] == 900
