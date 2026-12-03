@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { authApi } from '../services/api'
 import { setUnauthorizedHandler } from '../services/http'
 import { tokenStorage } from '../services/tokenStorage'
-import type { Employee, User } from '../types/api'
+import type { Employee, LoginResponse, User } from '../types/api'
 
 type Status = 'loading' | 'authenticated' | 'anonymous'
 
@@ -13,7 +13,9 @@ interface AuthContextValue {
   employee: Employee | null
   /** Message to show on the login page, e.g. after the session expired. */
   notice: string | null
-  login: (email: string, password: string, remember: boolean) => Promise<User>
+  login: (email: string, password: string) => Promise<User>
+  /** Finish a sign-in through Nexus Core (the /sso/callback page). */
+  completeSignIn: (res: LoginResponse) => User
   logout: () => Promise<void>
   clearNotice: () => void
 }
@@ -65,15 +67,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [endSession])
 
-  const login = useCallback(async (email: string, password: string, remember: boolean) => {
-    const res = await authApi.login(email, password, remember)
-    tokenStorage.set(res.access_token, remember)
+  const completeSignIn = useCallback((res: LoginResponse) => {
+    tokenStorage.set(res.access_token)
     setUser(res.user)
     setEmployee(res.employee)
     setNotice(null)
     setStatus('authenticated')
     return res.user
   }, [])
+
+  const login = useCallback(
+    async (email: string, password: string) => completeSignIn(await authApi.login(email, password)),
+    [completeSignIn],
+  )
 
   const logout = useCallback(async () => {
     try {
@@ -85,8 +91,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [endSession])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, user, employee, notice, login, logout, clearNotice: () => setNotice(null) }),
-    [status, user, employee, notice, login, logout],
+    () => ({ status, user, employee, notice, login, completeSignIn, logout, clearNotice: () => setNotice(null) }),
+    [status, user, employee, notice, login, completeSignIn, logout],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

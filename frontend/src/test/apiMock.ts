@@ -20,7 +20,7 @@ export const UPLOAD_RULES: UploadRules = {
 export function apiMockFactory() {
   const page = { items: [], total: 0, page: 1, page_size: 20 }
   return {
-    authApi: { login: vi.fn(), me: vi.fn(), logout: vi.fn(async () => ({ message: 'ok' })) },
+    authApi: { login: vi.fn(), me: vi.fn(), logout: vi.fn(async () => ({ message: 'ok' })), options: vi.fn(), ssoExchange: vi.fn() },
     employeesApi: {
       list: vi.fn(async () => page),
       departments: vi.fn(async () => []),

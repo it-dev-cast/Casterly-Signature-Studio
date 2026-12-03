@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../services/api'
 import { ApiError } from '../services/http'
+import { tokenStorage } from '../services/tokenStorage'
 import { adminUser, employeeUser, makeEmployee, makeSignature, renderApp } from './utils'
 
 vi.mock('../services/api', async () => (await import('./apiMock')).apiMockFactory())
@@ -26,21 +27,22 @@ describe('Login', () => {
     })
     renderApp('/login')
     const user = userEvent.setup()
-    await user.type(screen.getByLabelText(/email/i), 'admin@example.com')
+    await user.type(await screen.findByLabelText(/email/i), 'admin@example.com')
     await user.type(screen.getByLabelText(/^password/i), 'Admin@12345')
-    await user.click(screen.getByLabelText(/remember me/i))
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    expect(mocked.authApi.login).toHaveBeenCalledWith('admin@example.com', 'Admin@12345', true)
+    expect(mocked.authApi.login).toHaveBeenCalledWith('admin@example.com', 'Admin@12345')
     expect(await screen.findByRole('heading', { name: 'Overview' })).toBeInTheDocument()
-    expect(localStorage.getItem('sigstudio.token')).toBe('tok')
+    expect(tokenStorage.get()).toBe('tok')
+    expect(localStorage.getItem('sigstudio.token')).toBeNull()
+    expect(sessionStorage.getItem('sigstudio.token')).toBeNull()
   })
 
   it('shows the server error on bad credentials', async () => {
     mocked.authApi.login.mockRejectedValue(new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password.'))
     renderApp('/login')
     const user = userEvent.setup()
-    await user.type(screen.getByLabelText(/email/i), 'admin@example.com')
+    await user.type(await screen.findByLabelText(/email/i), 'admin@example.com')
     await user.type(screen.getByLabelText(/^password/i), 'wrong')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password.')
@@ -49,7 +51,7 @@ describe('Login', () => {
   it('validates the email before calling the API', async () => {
     renderApp('/login')
     const user = userEvent.setup()
-    await user.type(screen.getByLabelText(/email/i), 'not-an-email')
+    await user.type(await screen.findByLabelText(/email/i), 'not-an-email')
     await user.type(screen.getByLabelText(/^password/i), 'x')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter a valid email address.')
@@ -64,7 +66,7 @@ describe('Login', () => {
     mocked.signaturesApi.mine.mockResolvedValue(makeSignature(emp))
     renderApp('/login')
     const user = userEvent.setup()
-    await user.type(screen.getByLabelText(/email/i), 'rahul@example.com')
+    await user.type(await screen.findByLabelText(/email/i), 'rahul@example.com')
     await user.type(screen.getByLabelText(/^password/i), 'secret123')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByRole('heading', { name: 'My Signature' })).toBeInTheDocument()
@@ -102,7 +104,7 @@ describe('Protected routes', () => {
     mocked.authApi.me.mockRejectedValue(new ApiError(401, 'TOKEN_EXPIRED', 'expired'))
     renderApp('/admin/overview', { token: 'old' })
     expect(await screen.findByRole('heading', { name: /sign in/i })).toBeInTheDocument()
-    await waitFor(() => expect(sessionStorage.getItem('sigstudio.token')).toBeNull())
+    await waitFor(() => expect(tokenStorage.get()).toBeNull())
   })
 
   it('logout clears the session', async () => {
@@ -112,6 +114,6 @@ describe('Protected routes', () => {
     await user.click(await screen.findByRole('button', { name: 'Logout' }))
     expect(mocked.authApi.logout).toHaveBeenCalled()
     expect(await screen.findByRole('heading', { name: /sign in/i })).toBeInTheDocument()
-    expect(sessionStorage.getItem('sigstudio.token')).toBeNull()
+    expect(tokenStorage.get()).toBeNull()
   })
 })

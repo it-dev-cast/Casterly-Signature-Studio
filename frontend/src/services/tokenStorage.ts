@@ -1,28 +1,15 @@
-const KEY = 'sigstudio.token'
-
-// "Remember me" keeps the token in localStorage; otherwise it lives for the tab session.
-function safe<T>(fn: () => T, fallback: T): T {
-  try {
-    return fn()
-  } catch {
-    return fallback
-  }
-}
+// Session token kept in memory only (same as Renew; CAS-IT-SIG-2026-001 A8): no script on the page
+// can read it from browser storage. Reloading the page signs in again (one click through Nexus Core).
+let token: string | null = null
 
 export const tokenStorage = {
   get(): string | null {
-    return safe(() => localStorage.getItem(KEY) ?? sessionStorage.getItem(KEY), null)
+    return token
   },
-  set(token: string, remember: boolean) {
-    safe(() => {
-      this.clear()
-      ;(remember ? localStorage : sessionStorage).setItem(KEY, token)
-    }, undefined)
+  set(value: string) {
+    token = value
   },
   clear() {
-    safe(() => {
-      localStorage.removeItem(KEY)
-      sessionStorage.removeItem(KEY)
-    }, undefined)
+    token = null
   },
 }

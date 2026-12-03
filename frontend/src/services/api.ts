@@ -21,12 +21,16 @@ import type {
   TemplateInput,
   UploadResult,
   UploadRules,
+  AuthOptions,
 } from '../types/api'
 import { request, requestFile } from './http'
 
 export const authApi = {
-  login: (email: string, password: string, remember_me: boolean) =>
-    request<LoginResponse>('/api/auth/login', { method: 'POST', body: { email, password, remember_me } }),
+  login: (email: string, password: string) =>
+    request<LoginResponse>('/api/auth/login', { method: 'POST', body: { email, password, remember_me: false } }),
+  options: () => request<AuthOptions>('/api/auth/options'),
+  ssoExchange: (body: { code: string; code_verifier: string; redirect_uri: string }) =>
+    request<LoginResponse>('/api/auth/sso/exchange', { method: 'POST', body }),
   me: () => request<MeResponse>('/api/auth/me'),
   logout: () => request<{ message: string }>('/api/auth/logout', { method: 'POST' }),
 }

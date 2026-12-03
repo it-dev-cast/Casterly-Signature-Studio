@@ -262,3 +262,10 @@ export interface UploadRule {
 }
 
 export type UploadRules = Record<'banner' | 'photo', UploadRule>
+
+export interface AuthOptions {
+  core_sso_enabled: boolean
+  core_login_url: string | null
+  core_app_code: string
+  local_login_enabled: boolean
+}
