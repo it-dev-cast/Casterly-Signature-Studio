@@ -20,7 +20,7 @@ def create(client, headers, **extra):
 
 
 def set_address_from_nexus(db, employee_id, address):
-    """What the Nexus Core sync does (see test_nexus_sync for the sync itself)."""
+    """What the Nexus Core sync does (see test_core_sync for the sync itself)."""
     emp = db.get(Employee, employee_id)
     emp.address = address
     db.commit()
@@ -74,8 +74,8 @@ def test_office_addresses_fit_two_lines_of_the_banner_width():
     # 11px Arial (the signature's font): each preset address wraps to two lines at most.
     from PIL import ImageFont
 
-    from app.renderers.banner import BANNER_WIDTH
-    from app.renderers.classic import ADDRESS_SIZE
+    from app.modules.signatures.renderers.banner import BANNER_WIDTH
+    from app.modules.signatures.renderers.classic import ADDRESS_SIZE
 
     try:
         font = ImageFont.truetype("arial.ttf", ADDRESS_SIZE * 4)  # measured at 4x for precision
@@ -164,7 +164,7 @@ def test_without_a_banner_the_address_follows_the_contact_lines(client, db, admi
 
 
 def test_saved_installer_addin_and_html_outputs_put_the_address_under_the_banner(client, db, admin_headers, template):
-    from app import installer
+    from app.modules.outlook.services import installer
 
     publish(client, admin_headers, create_banner(client, admin_headers)["id"])
     emp = create(client, admin_headers)

@@ -18,7 +18,7 @@ def _hex(color: str) -> tuple[int, int, int]:
 
 def banner_png(title: str, subtitle: str, bg: str = "#1F2A44", accent: str = "#3B82F6") -> bytes:
     """A banner of the required upload size (BANNER_SIZE), so seed data meets the upload rules."""
-    from app.services.storage_service import BANNER_SIZE
+    from app.modules.platform.services.storage_service import BANNER_SIZE
 
     w, h = BANNER_SIZE
     u = h / 240  # the design is drawn for a 240px tall banner, scaled to the required size

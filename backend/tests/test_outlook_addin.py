@@ -238,7 +238,7 @@ def test_gateway_serves_only_public_routes(gateway, template, john):
 
 
 def test_manifest_version_changes_with_the_server_address():
-    from app.api.outlook_addin import addin_version, manifest_xml
+    from app.modules.outlook.routes.outlook_addin import addin_version, manifest_xml
 
     a, b = addin_version("https://one.example"), addin_version("https://two.example")
     assert a != b and a == addin_version("https://one.example")
@@ -248,7 +248,7 @@ def test_manifest_version_changes_with_the_server_address():
 
 
 def test_manifest_version_changes_with_the_manifest_content(monkeypatch):
-    from app.api import outlook_addin
+    from app.modules.outlook.routes import outlook_addin
 
     before = outlook_addin.addin_version("https://one.example")
     template = outlook_addin._manifest_template
@@ -260,7 +260,7 @@ def test_manifest_version_changes_with_the_manifest_content(monkeypatch):
 @pytest.mark.parametrize("name", ["LAUNCH_EVENT_JS", "COMMANDS_HTML"])
 def test_manifest_version_changes_with_the_runtime_files(monkeypatch, name):
     # Outlook keeps running cached runtime files until the version changes.
-    from app.api import outlook_addin
+    from app.modules.outlook.routes import outlook_addin
 
     before = outlook_addin.addin_version("https://one.example")
     monkeypatch.setattr(outlook_addin, name, getattr(outlook_addin, name) + "\n// changed\n")

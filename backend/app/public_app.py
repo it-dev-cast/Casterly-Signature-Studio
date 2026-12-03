@@ -16,7 +16,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app import branding
-from app.api import installer, live_banner, outlook_addin, setup
+from app.modules.outlook.routes import installer, outlook_addin, setup
+from app.modules.banners.routes import live_banner
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.utils.static_files import RevalidatingStaticFiles

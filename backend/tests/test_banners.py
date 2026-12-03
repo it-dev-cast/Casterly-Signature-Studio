@@ -141,8 +141,8 @@ def test_status_filter(client, admin_headers):
 
 
 def test_preview_unsaved_banner_uses_shared_renderer(client, admin_headers):
-    from app.renderers.banner import render_banner_html
-    from app.renderers.context import BannerView
+    from app.modules.signatures.renderers.banner import render_banner_html
+    from app.modules.signatures.renderers.context import BannerView
 
     payload = banner_payload("Preview Me")
     r = client.post("/api/banners/preview", json=payload, headers=admin_headers)

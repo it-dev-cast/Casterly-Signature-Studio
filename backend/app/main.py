@@ -11,10 +11,13 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.staticfiles import StaticFiles
 
 from app import branding
-from app.api import (
-    audit, auth, banners, employees, installer, integrations, live_banner, outlook_addin, overview, settings, setup, signatures,
-    templates, uploads,
-)
+from app.modules.platform.routes import audit, overview, settings, uploads
+from app.modules.identity.routes import auth
+from app.modules.banners.routes import banners, live_banner
+from app.modules.employees.routes import employees
+from app.modules.outlook.routes import installer, outlook_addin, setup
+from app.modules.integrations.routes import integrations
+from app.modules.signatures.routes import signatures, templates
 from app.core.config import get_settings
 from app.core import observability, rate_limit
 from app.core.errors import register_exception_handlers
@@ -22,7 +25,7 @@ from app.core.observability import setup_logging
 from sqlalchemy import text
 
 from app.database.database import SessionLocal
-from app.services import nexus_sync
+from app.modules.integrations.services import core_sync
 from app.utils.static_files import RevalidatingStaticFiles
 
 setup_logging()
@@ -39,7 +42,7 @@ def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         # Keep employees in sync with Nexus Core while the server runs (if configured).
-        stop = nexus_sync.start_background_sync(SessionLocal) if config.nexus_enabled else None
+        stop = core_sync.start_background_sync(SessionLocal) if config.nexus_enabled else None
         yield
         if stop is not None:
             stop.set()

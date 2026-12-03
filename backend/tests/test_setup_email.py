@@ -1,7 +1,7 @@
 """'Send email' setup flow: email to the employee with a personal setup link and page."""
 import pytest
 
-from app.api import setup
+from app.modules.outlook.routes import setup
 from app.core.config import get_settings
 
 
@@ -35,7 +35,7 @@ def smtp(monkeypatch):
     monkeypatch.setattr(s, "smtp_username", "signatures@casterly.test")
     monkeypatch.setattr(s, "smtp_password", "x")
     monkeypatch.setattr(s, "smtp_from", "Casterly Signatures <signatures@casterly.test>")
-    monkeypatch.setattr("app.services.email_service.smtplib.SMTP", FakeSMTP)
+    monkeypatch.setattr("app.modules.platform.services.email_service.smtplib.SMTP", FakeSMTP)
     return FakeSMTP
 
 
@@ -129,7 +129,7 @@ def test_setup_page_rejects_bad_links(client, template, john, priya):
 
 
 def test_setup_installer_download(client, tmp_path, monkeypatch, john):
-    from app import installer
+    from app.modules.outlook.services import installer
 
     exe = tmp_path / "setup.exe"
     exe.write_bytes(b"MZ")

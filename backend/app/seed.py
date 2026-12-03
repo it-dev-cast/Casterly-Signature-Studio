@@ -18,7 +18,7 @@ from app.database.models import (
     UserRole,
 )
 from app.database.types import utcnow
-from app.services.storage_service import get_storage
+from app.modules.platform.services.storage_service import get_storage
 from app.utils.placeholder_images import avatar_png, banner_png
 
 ADMIN_EMAIL = "admin@example.com"

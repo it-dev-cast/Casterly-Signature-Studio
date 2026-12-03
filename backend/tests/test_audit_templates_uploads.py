@@ -137,7 +137,7 @@ def test_overview(client, admin_headers, template, john, priya):
 
 
 def test_unhandled_errors_do_not_leak(client, admin_headers, monkeypatch):
-    from app.services import template_service
+    from app.modules.signatures.services import template_service
 
     def boom(*_):
         raise RuntimeError("secret internal detail")

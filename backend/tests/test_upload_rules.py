@@ -222,8 +222,8 @@ def test_existing_employee_photo_that_breaks_the_rules_keeps_working(client, db,
 
 def test_photos_from_core_are_exempt(db, tmp_path, monkeypatch):
     from app.core.config import get_settings
-    from app.services.nexus_sync import sync_employees
-    from tests.test_nexus_sync import FakeNexus, employee_by_email, nexus_employee
+    from app.modules.integrations.services.core_sync import sync_employees
+    from tests.test_core_sync import FakeNexus, employee_by_email, nexus_employee
 
     monkeypatch.setattr(get_settings(), "upload_dir", str(tmp_path))
     ref = "/uploads/employee_photos/tiny.webp"
