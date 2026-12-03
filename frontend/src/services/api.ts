@@ -109,8 +109,8 @@ export const templatesApi = {
 }
 
 export const integrationsApi = {
-  nexusStatus: () => request<NexusSyncStatus>('/api/integrations/nexusauth'),
-  nexusSync: () => request<NexusSyncStatus>('/api/integrations/nexusauth/sync', { method: 'POST' }),
+  nexusStatus: () => request<NexusSyncStatus>('/api/integrations/core'),
+  nexusSync: () => request<NexusSyncStatus>('/api/integrations/core/sync', { method: 'POST' }),
 }
 
 export const overviewApi = {

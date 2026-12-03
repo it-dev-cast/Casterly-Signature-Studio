@@ -1,27 +1,27 @@
-"""Keep Signature Studio's employees in sync with nexusAuth.
+"""Keep Signature Studio's employees in sync with Nexus Core.
 
-nexusAuth is the source of truth for employee records. Signature Studio signs in to
-nexusAuth's REST API with a service account (NEXUSAUTH_EMAIL / NEXUSAUTH_PASSWORD),
+Nexus Core is the source of truth for employee records. Signature Studio signs in to
+Nexus Core's REST API with its service account (CORE_CLIENT_ID / CORE_CLIENT_SECRET),
 reads every employee (exited ones included) and:
 
-  * creates an employee here for each new nexusAuth employee,
-  * updates the synced fields when they changed in nexusAuth,
-  * deactivates the employee here when it is exited (or gone) in nexusAuth.
+  * creates an employee here for each new Nexus Core employee,
+  * updates the synced fields when they changed in Nexus Core,
+  * deactivates the employee here when it is exited (or gone) in Nexus Core.
 
 Existing Signature Studio employees are linked by email on the first sync, so nobody is
-duplicated. The synced fields (SYNCED_FIELDS) are then owned by nexusAuth and cannot be
+duplicated. The synced fields (SYNCED_FIELDS) are then owned by Nexus Core and cannot be
 edited here; signature-only fields (mobile, website, X, Instagram, other link, display
 name) stay editable in Signature Studio.
 
-Photos: a photo uploaded in nexusAuth is copied into Signature Studio's own uploads (nexusAuth
+Photos: a photo uploaded in Nexus Core is copied into Signature Studio's own uploads (Nexus Core
 is usually not reachable by email recipients), stored as /uploads/photos/nexus-<hash>.<ext>,
-and replaces any photo set here. It is only downloaded again when it changes in nexusAuth.
-Removing it in nexusAuth removes the copy; a photo added here is kept while nexusAuth has none.
+and replaces any photo set here. It is only downloaded again when it changes in Nexus Core.
+Removing it in Nexus Core removes the copy; a photo added here is kept while Nexus Core has none.
 
-Only the fields a signature needs are copied. nexusAuth's sensitive data (bank, PAN,
+Only the fields a signature needs are copied. Nexus Core's sensitive data (bank, PAN,
 Aadhaar, residence proof) is never read into Signature Studio.
 
-A background thread started by app.main runs the sync every NEXUSAUTH_SYNC_SECONDS;
+A background thread started by app.main runs the sync every CORE_SYNC_SECONDS (Core webhooks bring changes at once);
 admins can also run it on demand ("Sync now").
 """
 from __future__ import annotations
@@ -47,21 +47,21 @@ from app.utils import validators as v
 
 logger = logging.getLogger(__name__)
 
-# Fields nexusAuth owns for a linked employee.
+# Fields Nexus Core owns for a linked employee.
 SYNCED_FIELDS = (
     "employee_code", "first_name", "last_name", "designation", "department", "company",
     "email", "phone", "linkedin_url", "address", "is_active",
 )
 PAGE_SIZE = 100
-# Photos copied from nexusAuth are stored under this prefix, so they can be told apart from photos
+# Photos copied from Nexus Core are stored under this prefix, so they can be told apart from photos
 # uploaded in Signature Studio.
 NEXUS_PHOTO_PREFIX = "/uploads/photos/nexus-"
-# nexusAuth serves uploaded photos from its own /uploads/ folder; only such paths are downloaded.
+# Nexus Core serves uploaded photos from its own /uploads/ folder; only such paths are downloaded.
 _NEXUS_UPLOAD_PATH = re.compile(r"^/uploads/[A-Za-z0-9_\-/]+\.[A-Za-z0-9]+$")
 
 
 class NexusAuthError(Exception):
-    """nexusAuth could not be reached, rejected the sign-in or returned something unexpected."""
+    """Nexus Core could not be reached, rejected the sign-in or returned something unexpected."""
 
 
 class NexusAuthNotFound(NexusAuthError):
@@ -69,12 +69,12 @@ class NexusAuthNotFound(NexusAuthError):
 
 
 class NexusAuthLoginRejected(NexusAuthError):
-    """Wrong credentials. The background sync stops retrying so nexusAuth doesn't lock the account."""
+    """Wrong credentials. The background sync stops retrying so Nexus Core doesn't lock the account."""
 
 
 # ------------------------------------------------------------------ client --
 class NexusAuthClient:
-    """Minimal nexusAuth API client: sign in, keep the token fresh, read paged lists."""
+    """Minimal Nexus Core API client: sign in, keep the token fresh, read paged lists."""
 
     def __init__(self, base_url: str, email: str = "", password: str = "", transport: httpx.BaseTransport | None = None,
                  client_id: str = "", client_secret: str = ""):
@@ -104,16 +104,16 @@ class NexusAuthClient:
         try:
             r = self._http.post("/api/v1/auth/login", json={"email": self.email, "password": self.password})
         except httpx.HTTPError as err:
-            raise NexusAuthError(f"Cannot reach nexusAuth at {self.base_url} ({err.__class__.__name__}).") from None
+            raise NexusAuthError(f"Cannot reach Nexus Core at {self.base_url} ({err.__class__.__name__}).") from None
         if r.status_code in (401, 403, 423):
             raise NexusAuthLoginRejected(
-                "nexusAuth rejected the sign-in. Check NEXUSAUTH_EMAIL and NEXUSAUTH_PASSWORD "
+                "Nexus Core rejected the sign-in. Check the sign-in details "
                 "(the account must be an active operator or admin)."
             )
         if r.status_code == 429:
-            raise NexusAuthError("nexusAuth is rate-limiting sign-ins. The next sync will try again.")
+            raise NexusAuthError("Nexus Core is rate-limiting sign-ins. The next sync will try again.")
         if r.status_code != 200:
-            raise NexusAuthError(f"nexusAuth sign-in failed (HTTP {r.status_code}).")
+            raise NexusAuthError(f"Nexus Core sign-in failed (HTTP {r.status_code}).")
         self._store_tokens(r.json()["data"])
 
     def _service_login(self) -> None:
@@ -158,20 +158,20 @@ class NexusAuthClient:
             try:
                 r = self._http.get(path, params=params, headers={"Authorization": f"Bearer {self._token()}"})
             except httpx.HTTPError as err:
-                raise NexusAuthError(f"Cannot reach nexusAuth at {self.base_url} ({err.__class__.__name__}).") from None
+                raise NexusAuthError(f"Cannot reach Nexus Core at {self.base_url} ({err.__class__.__name__}).") from None
             if r.status_code == 401 and attempt == 1:
                 self._access = None  # expired or revoked: sign in again once
                 continue
             if r.status_code == 403:
                 raise NexusAuthError(
-                    "The nexusAuth account has no permission to read employees. Use an operator or admin account."
+                    "The Nexus Core account has no permission to read employees. Use an operator or admin account."
                 )
             if r.status_code == 404:
                 raise NexusAuthNotFound(f"{path} was not found in Nexus Core.")
             if r.status_code != 200:
-                raise NexusAuthError(f"nexusAuth returned HTTP {r.status_code} for {path}.")
+                raise NexusAuthError(f"Nexus Core returned HTTP {r.status_code} for {path}.")
             return r.json()["data"]
-        raise NexusAuthError("nexusAuth keeps rejecting the access token.")
+        raise NexusAuthError("Nexus Core keeps rejecting the access token.")
 
     def list_all(self, path: str, params: dict | None = None) -> list[dict]:
         items: list[dict] = []
@@ -184,11 +184,11 @@ class NexusAuthClient:
             offset += PAGE_SIZE
 
     def download(self, path: str, max_bytes: int) -> bytes:
-        """A file nexusAuth serves publicly (an uploaded employee photo), at most max_bytes."""
+        """A file Nexus Core serves publicly (an uploaded employee photo), at most max_bytes."""
         try:
             with self._http.stream("GET", path) as r:
                 if r.status_code != 200:
-                    raise NexusAuthError(f"nexusAuth returned HTTP {r.status_code} for {path}.")
+                    raise NexusAuthError(f"Nexus Core returned HTTP {r.status_code} for {path}.")
                 data = bytearray()
                 for chunk in r.iter_bytes():
                     data += chunk
@@ -196,7 +196,7 @@ class NexusAuthClient:
                         raise NexusAuthError(f"{path} is larger than {max_bytes // (1024 * 1024)} MB.")
                 return bytes(data)
         except httpx.HTTPError as err:
-            raise NexusAuthError(f"Cannot download {path} from nexusAuth ({err.__class__.__name__}).") from None
+            raise NexusAuthError(f"Cannot download {path} from Nexus Core ({err.__class__.__name__}).") from None
 
     def employees(self) -> list[dict]:
         return self.list_all("/api/v1/employees", {"include_exited": "true", "sort_by": "id", "sort_dir": "asc"})
@@ -236,13 +236,13 @@ def _valid(fn, value):
 
 
 def map_employee(remote: dict, companies: dict[int, str]) -> dict:
-    """nexusAuth employee JSON -> Signature Studio field values."""
+    """Nexus Core employee JSON -> Signature Studio field values."""
     nexus_id = int(remote["id"])
     first, last = _clean(remote.get("first_name"), 100), _clean(remote.get("last_name"), 100)
-    if not first:  # older nexusAuth versions only have full_name
+    if not first:  # older Nexus Core versions only have full_name
         parts = (_clean(remote.get("full_name"), 200) or "").split(" ", 1)
         first, last = parts[0][:100] or "Employee", (parts[1] if len(parts) > 1 else "")[:100]
-    # None = nexusAuth has no Employee ID; the sync then keeps the one already used here.
+    # None = Nexus Core has no Employee ID; the sync then keeps the one already used here.
     code = _valid(v.employee_code, remote.get("employee_code") or "")
     values = {
         "employee_code": code,
@@ -256,7 +256,7 @@ def map_employee(remote: dict, companies: dict[int, str]) -> dict:
         "linkedin_url": _valid(lambda x: v.http_url(x, field="LinkedIn"), remote.get("linkedin_url")),
         "is_active": remote.get("status") != "exited",
     }
-    # Only nexusAuth versions that have an address field send it; an older one never wipes the address here.
+    # Only Nexus Core versions that have an address field send it; an older one never wipes the address here.
     if "address" in remote:
         values["address"] = _clean_address(remote.get("address"))
     return values
@@ -289,7 +289,7 @@ class SyncReport:
 def _audit(db: Session, action: AuditAction, employee: Employee, text: str) -> None:
     audit_service.record(
         db, action, user_id=None, entity_type="employee", entity_id=employee.id,
-        description=f"{text} {employee.full_name} ({employee.employee_code}) from nexusAuth",
+        description=f"{text} {employee.full_name} ({employee.employee_code}) from Nexus Core",
     )
 
 
@@ -307,12 +307,12 @@ def _apply_login(db: Session, employee: Employee) -> None:
 
 
 def _sync_photo(employee: Employee, remote: dict, client: NexusAuthClient, report: SyncReport) -> bool:
-    """Copy the employee's nexusAuth photo here. Returns True when the photo changed."""
+    """Copy the employee's Nexus Core photo here. Returns True when the photo changed."""
     ref = remote.get("photo_reference")
     ref = ref.strip() if isinstance(ref, str) else ""
     current = employee.profile_photo_url or ""
     if not ref:
-        if current.startswith(NEXUS_PHOTO_PREFIX):  # removed in nexusAuth
+        if current.startswith(NEXUS_PHOTO_PREFIX):  # removed in Nexus Core
             employee.profile_photo_url = None
             return True
         return False  # keep a photo added in Signature Studio
@@ -323,7 +323,7 @@ def _sync_photo(employee: Employee, remote: dict, client: NexusAuthClient, repor
         employee.profile_photo_url = url
         return True
     if not _NEXUS_UPLOAD_PATH.match(ref) or ".." in ref:
-        report.problems.append(f"Photo of {employee.email} in nexusAuth was not used: unexpected location {ref!r}.")
+        report.problems.append(f"Photo of {employee.email} in Nexus Core was not used: unexpected location {ref!r}.")
         return False
     digest = hashlib.sha256(ref.encode()).hexdigest()[:20]
     storage = storage_service.get_storage()
@@ -334,10 +334,10 @@ def _sync_photo(employee: Employee, remote: dict, client: NexusAuthClient, repor
         data = client.download(ref, max_bytes)
         ext = storage_service.validate_image(data)
     except NexusAuthError as err:
-        report.problems.append(f"Photo of {employee.email} could not be copied from nexusAuth: {err}")
+        report.problems.append(f"Photo of {employee.email} could not be copied from Nexus Core: {err}")
         return False
     except AppError as err:
-        report.problems.append(f"Photo of {employee.email} in nexusAuth was not used: {err.message}")
+        report.problems.append(f"Photo of {employee.email} in Nexus Core was not used: {err.message}")
         return False
     employee.profile_photo_url = storage.save(data, f"photos/nexus-{digest}.{ext}")
     return True
@@ -348,7 +348,7 @@ def _upsert(db: Session, remote: dict, companies: dict[int, str], report: SyncRe
     nexus_id = int(remote["id"])
     values = map_employee(remote, companies)
     if not values["email"]:
-        report.problems.append(f"nexusAuth employee #{nexus_id} has no email and was skipped.")
+        report.problems.append(f"Nexus Core employee #{nexus_id} has no email and was skipped.")
         return
 
     employee = db.scalar(select(Employee).where(Employee.nexus_employee_id == nexus_id))
@@ -365,7 +365,7 @@ def _upsert(db: Session, remote: dict, companies: dict[int, str], report: SyncRe
     other = db.scalar(select(Employee).where(Employee.email == values["email"], Employee.id != exclude))
     if other is not None:
         report.problems.append(
-            f"{values['email']} (nexusAuth #{nexus_id}) was skipped: {other.full_name} already uses this email."
+            f"{values['email']} (Nexus Core #{nexus_id}) was skipped: {other.full_name} already uses this email."
         )
         return
     other = db.scalar(select(Employee).where(Employee.employee_code == values["employee_code"], Employee.id != exclude))
@@ -429,15 +429,15 @@ def sync_employees(db: Session, client: NexusAuthClient) -> SyncReport:
             with db.begin_nested():
                 _upsert(db, remote, companies, report, client)
         except Exception as err:  # one bad record must not stop the others
-            logger.exception("nexusAuth sync failed for employee %s", remote.get("id"))
-            report.problems.append(f"nexusAuth employee #{remote.get('id')} could not be synced: {err}")
+            logger.exception("Nexus Core sync failed for employee %s", remote.get("id"))
+            report.problems.append(f"Nexus Core employee #{remote.get('id')} could not be synced: {err}")
 
-    # Linked employees that no longer exist in nexusAuth are deactivated, never deleted.
+    # Linked employees that no longer exist in Nexus Core are deactivated, never deleted.
     for employee in db.scalars(select(Employee).where(Employee.nexus_employee_id.is_not(None))).all():
         if employee.nexus_employee_id not in seen and employee.is_active:
             employee.is_active = False
             _apply_login(db, employee)
-            _audit(db, AuditAction.EMPLOYEE_DEACTIVATED, employee, "Deactivated (no longer in nexusAuth)")
+            _audit(db, AuditAction.EMPLOYEE_DEACTIVATED, employee, "Deactivated (no longer in Nexus Core)")
             report.deactivated += 1
 
     db.commit()
@@ -454,16 +454,14 @@ class _State:
         self.client_key: tuple | None = None
         self.last: SyncReport | None = None
         self.last_success_at: datetime | None = None
-        self.rejected_key: tuple | None = None  # credentials nexusAuth refused
+        self.rejected_key: tuple | None = None  # credentials Nexus Core refused
 
 
 _state = _State()
 
 
 def _settings_key(s) -> tuple:
-    if s.core_service_account:
-        return (s.core_url, "service", s.core_client_id, s.core_client_secret)
-    return (s.core_url, "user", s.nexusauth_email, s.nexusauth_password)
+    return (s.core_url, s.core_client_id, s.core_client_secret)
 
 
 def _client_for_settings() -> NexusAuthClient:
@@ -472,10 +470,7 @@ def _client_for_settings() -> NexusAuthClient:
     if _state.client is None or _state.client_key != key:
         if _state.client is not None:
             _state.client.close()
-        if s.core_service_account:
-            _state.client = NexusAuthClient(s.core_url, client_id=s.core_client_id, client_secret=s.core_client_secret)
-        else:
-            _state.client = NexusAuthClient(s.core_url, s.nexusauth_email, s.nexusauth_password)
+        _state.client = NexusAuthClient(s.core_url, client_id=s.core_client_id, client_secret=s.core_client_secret)
         _state.client_key = key
     return _state.client
 
@@ -493,9 +488,9 @@ def run_sync(db_factory, client: NexusAuthClient | None = None) -> SyncReport:
         if report.ok:
             _state.last_success_at = report.finished_at
         if report.error:
-            logger.warning("nexusAuth sync: %s", report.error)
+            logger.warning("Nexus Core sync: %s", report.error)
         elif report.created or report.updated or report.deactivated:
-            logger.info("nexusAuth sync: %s created, %s updated, %s deactivated",
+            logger.info("Nexus Core sync: %s created, %s updated, %s deactivated",
                         report.created, report.updated, report.deactivated)
         return report
 
@@ -505,9 +500,9 @@ def status() -> dict:
     return {
         "enabled": s.nexus_enabled,
         "url": s.core_url or None,
-        "auth": "service_account" if s.core_service_account else ("user_login" if s.nexusauth_email else None),
+        "auth": "service_account" if s.core_service_account else None,
         "webhook": bool(s.core_webhook_secret),
-        "interval_seconds": s.nexusauth_sync_seconds,
+        "interval_seconds": s.core_sync_seconds,
         "synced_fields": [*SYNCED_FIELDS, "profile_photo_url"],
         "last_success_at": _state.last_success_at,
         "paused": _state.rejected_key is not None,
@@ -518,7 +513,7 @@ def status() -> dict:
 def start_background_sync(db_factory) -> threading.Event:
     """Start the periodic sync thread; set the returned event to stop it."""
     stop = threading.Event()
-    interval = max(5, get_settings().nexusauth_sync_seconds)
+    interval = max(5, get_settings().core_sync_seconds)
 
     def loop() -> None:
         while not stop.is_set():
@@ -528,10 +523,10 @@ def start_background_sync(db_factory) -> threading.Event:
                 if _state.rejected_key != key:  # don't keep retrying a refused password
                     run_sync(db_factory)
             except Exception:  # never let the thread die
-                logger.exception("nexusAuth background sync crashed")
+                logger.exception("Nexus Core background sync crashed")
             stop.wait(interval)
 
-    threading.Thread(target=loop, name="nexusauth-sync", daemon=True).start()
+    threading.Thread(target=loop, name="core-employee-sync", daemon=True).start()
     return stop
 
 
@@ -552,7 +547,7 @@ def sync_one_employee(db_factory, nexus_id: int, client: NexusAuthClient | None 
                 if employee is not None and employee.is_active:
                     employee.is_active = False
                     _apply_login(db, employee)
-                    _audit(db, AuditAction.EMPLOYEE_DEACTIVATED, employee, "Deactivated (no longer in nexusAuth)")
+                    _audit(db, AuditAction.EMPLOYEE_DEACTIVATED, employee, "Deactivated (no longer in Nexus Core)")
                     report.deactivated += 1
                 db.commit()
                 report.ok = True

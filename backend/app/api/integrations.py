@@ -18,21 +18,21 @@ from app.schemas.common import ok
 from app.services import nexus_sync
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/integrations/nexusauth", tags=["integrations"])
+router = APIRouter(prefix="/integrations/core", tags=["integrations"])
 
 
 @router.get("")
-def nexusauth_status(_: User = Depends(require_admin)):
-    """Whether employees sync from nexusAuth, and how the last sync went."""
+def core_sync_status(_: User = Depends(require_admin)):
+    """Whether employees sync from Nexus Core, and how the last sync went."""
     return ok(nexus_sync.status())
 
 
 @router.post("/sync")
-def nexusauth_sync_now(db: Session = Depends(get_db), _: User = Depends(require_admin)):
-    """Run the nexusAuth employee sync now."""
+def core_sync_now(db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """Run the Nexus Core employee sync now."""
     if not get_settings().nexus_enabled:
-        raise AppError(409, "NEXUSAUTH_NOT_CONFIGURED",
-                       "Core sync is not set up. Add CORE_BASE_URL (or NEXUSAUTH_URL) and CORE_CLIENT_ID / CORE_CLIENT_SECRET.")
+        raise AppError(409, "CORE_SYNC_NOT_CONFIGURED",
+                       "Core sync is not set up. Add CORE_BASE_URL and CORE_CLIENT_ID / CORE_CLIENT_SECRET.")
     nexus_sync.run_sync(lambda: db)
     return ok(nexus_sync.status())
 

@@ -95,12 +95,12 @@ describe('Employee creation', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('shows the address from nexusAuth read-only and never sends it', async () => {
+  it('shows the address from Nexus Core read-only and never sends it', async () => {
     mocked.employeesApi.create.mockResolvedValue(makeEmployee())
     const { user, dialog } = await openForm()
     const d = within(dialog)
     expect(d.getByLabelText(/^address/i)).toBeDisabled()
-    expect(d.getByText(/From nexusAuth\. Add or change it in nexusAuth/)).toBeInTheDocument()
+    expect(d.getByText(/From Nexus Core\. Add or change it in Nexus Core/)).toBeInTheDocument()
     await user.type(d.getByLabelText(/employee id/i), 'EMP-102')
     await user.type(d.getByLabelText(/first name/i), 'Asha')
     await user.type(d.getByLabelText(/designation/i), 'Engineer')
@@ -152,7 +152,7 @@ describe('Employee deletion', () => {
   })
 })
 
-describe('nexusAuth sync', () => {
+describe('Nexus Core sync', () => {
   const run = {
     started_at: '2026-09-28T10:00:00Z', finished_at: '2026-09-28T10:00:01Z', ok: true, created: 0, updated: 0,
     deactivated: 0, unchanged: 1, total_remote: 1, error: null, login_rejected: false, problems: [],
@@ -171,17 +171,23 @@ describe('nexusAuth sync', () => {
   it('shows the sync status and runs a sync on demand', async () => {
     mocked.integrationsApi.nexusSync.mockResolvedValue({ ...enabled, last_run: { ...run, created: 2, updated: 1 } })
     renderApp('/admin/employees', { token: 'tok' })
-    expect(await screen.findByText('Employees sync automatically from nexusAuth')).toBeInTheDocument()
+    expect(await screen.findByText('Employees sync automatically from Nexus Core')).toBeInTheDocument()
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Sync now' }))
     expect(await screen.findByText('Synced: 2 added, 1 updated, 0 deactivated.')).toBeInTheDocument()
     expect(mocked.integrationsApi.nexusSync).toHaveBeenCalled()
   })
 
+  it('does not offer Add Employee when employees come from Nexus Core', async () => {
+    renderApp('/admin/employees', { token: 'tok' })
+    expect(await screen.findByText('Employees sync automatically from Nexus Core')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add Employee' })).not.toBeInTheDocument()
+  })
+
   it('marks synced employees and hides deactivate and delete for them', async () => {
     renderApp('/admin/employees', { token: 'tok' })
     const row = within(await screen.findByRole('table')).getAllByRole('row')[1]!
-    expect(within(row).getByText('nexusAuth')).toBeInTheDocument()
+    expect(within(row).getByText('Nexus Core')).toBeInTheDocument()
     expect(within(row).queryByRole('button', { name: 'Delete Rahul Kumar' })).not.toBeInTheDocument()
     expect(within(row).queryByRole('button', { name: 'Deactivate Rahul Kumar' })).not.toBeInTheDocument()
   })
@@ -194,15 +200,15 @@ describe('nexusAuth sync', () => {
     expect(dialog.getByLabelText(/first name/i)).toBeDisabled()
     expect(dialog.getByLabelText(/^email/i)).toBeDisabled()
     expect(dialog.getByLabelText(/^mobile/i)).not.toBeDisabled()
-    expect(dialog.getByText(/This employee comes from nexusAuth/)).toBeInTheDocument()
+    expect(dialog.getByText(/This employee comes from Nexus Core/)).toBeInTheDocument()
   })
 
   it('explains a failed sync', async () => {
     mocked.integrationsApi.nexusStatus.mockResolvedValue({
-      ...enabled, paused: true, last_run: { ...run, ok: false, error: 'nexusAuth rejected the sign-in.', login_rejected: true },
+      ...enabled, paused: true, last_run: { ...run, ok: false, error: 'Nexus Core rejected the sign-in.', login_rejected: true },
     })
     renderApp('/admin/employees', { token: 'tok' })
-    expect(await screen.findByText('nexusAuth sync failed')).toBeInTheDocument()
+    expect(await screen.findByText('Nexus Core sync failed')).toBeInTheDocument()
     expect(screen.getByText(/Automatic sync is paused/)).toBeInTheDocument()
   })
 })

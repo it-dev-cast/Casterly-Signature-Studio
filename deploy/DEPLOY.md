@@ -110,7 +110,7 @@ bash /opt/signature-studio/app/deploy/make-env.sh http://192.168.0.190
 Expected: `-rw------- … /opt/signature-studio/.env`. The script won't overwrite an existing `.env`,
 because the database password in it must keep matching the database volume.
 
-Optional settings: SMTP (for "Send email") and nexusAuth sync. Edit them with `nano /opt/signature-studio/.env`.
+Optional settings: SMTP (for "Send email") and Nexus Core sync. Edit them with `nano /opt/signature-studio/.env`.
 Never `cat` this file in a shared screen.
 
 ## Phase F — Validate compose

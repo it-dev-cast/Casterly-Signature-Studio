@@ -44,8 +44,8 @@ class Employee(TimestampMixin, Base):
     other_social_url: Mapped[str | None] = mapped_column(String(500))
 
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
-    # Set when this employee is kept in sync from nexusAuth (the nexusAuth employee id).
-    # nexusAuth then owns the synced fields; see services/nexus_sync.py.
+    # Set when this employee is kept in sync from Nexus Core (the Nexus Core employee id).
+    # Nexus Core then owns the synced fields; see services/nexus_sync.py.
     nexus_employee_id: Mapped[int | None] = mapped_column(Integer, unique=True, index=True, nullable=True)
     nexus_synced_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 

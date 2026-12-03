@@ -1,4 +1,4 @@
-"""Employee address: comes only from nexusAuth, is read-only here, and shows smaller in the signature."""
+"""Employee address: comes only from Nexus Core, is read-only here, and shows smaller in the signature."""
 import re
 
 import pytest
@@ -7,7 +7,7 @@ from app.database.models import Employee, SignatureTemplate
 from tests.conftest import create_banner, publish, stored_image
 from tests.test_employees import PAYLOAD
 
-# The two office addresses offered in nexusAuth's address dropdown.
+# The two office addresses offered in Nexus Core's address dropdown.
 TOWERS = "Tower B Beacon, 4th Floor, Brigade Twin Towers, Pipeline Road, Yeshwanthpur, Bengaluru, Karnataka 560022"
 B8 = ("B-8, Ragavendra Layout, Jai Bharath Industrial Estate, Yeshwanthpur, Bengaluru, Bengaluru Urban, "
       "Karnataka, 560022.")
@@ -20,7 +20,7 @@ def create(client, headers, **extra):
 
 
 def set_address_from_nexus(db, employee_id, address):
-    """What the nexusAuth sync does (see test_nexus_sync for the sync itself)."""
+    """What the Nexus Core sync does (see test_nexus_sync for the sync itself)."""
     emp = db.get(Employee, employee_id)
     emp.address = address
     db.commit()

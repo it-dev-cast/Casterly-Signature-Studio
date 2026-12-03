@@ -38,20 +38,13 @@ class Settings(BaseSettings):
     smtp_from: str = ""  # e.g. "Casterly Signatures <signatures@casterly.com>"
     smtp_security: str = "starttls"  # starttls | ssl | none
 
-    # nexusAuth employee sync. Signature Studio signs in to nexusAuth with this account
-    # (role operator or admin) and copies its employees here. Leave NEXUSAUTH_URL empty to disable.
-    nexusauth_url: str = ""  # e.g. http://127.0.0.1:8000
-    nexusauth_email: str = ""
-    nexusauth_password: str = ""
-    nexusauth_sync_seconds: int = 30
-
     # Nexus Core alignment (03 Dec 2026, CAS-IT-SIG-2026-001), same model as Renew:
     # - CORE_SSO_ENABLED shows "Sign in with Nexus Core"; CORE_APP_CODE is this app's code in Core.
     # - LOCAL_LOGIN_ENABLED keeps the email/password form as a fallback until switch-over.
     # - CORE_CLIENT_ID / CORE_CLIENT_SECRET: Core service account used by the employee sync
-    #   (replaces NEXUSAUTH_EMAIL / NEXUSAUTH_PASSWORD, which still work during the switch).
+    # - CORE_SYNC_SECONDS: safety-net re-read of all employees (webhooks bring changes at once).
     # - CORE_WEBHOOK_SECRET: secret of Core's webhook subscription (employee.* events).
-    core_base_url: str = ""  # defaults to NEXUSAUTH_URL when empty
+    core_base_url: str = ""  # e.g. https://nexuscore.casterly.com
     core_sso_enabled: bool = False
     core_app_code: str = "SIGNATURE"
     core_sso_timeout_seconds: float = 10.0
@@ -59,10 +52,11 @@ class Settings(BaseSettings):
     core_client_id: str = ""
     core_client_secret: str = ""
     core_webhook_secret: str = ""
+    core_sync_seconds: int = 900
 
     @property
     def core_url(self) -> str:
-        return (self.core_base_url or self.nexusauth_url).rstrip("/")
+        return self.core_base_url.rstrip("/")
 
     @property
     def core_service_account(self) -> bool:
@@ -70,7 +64,8 @@ class Settings(BaseSettings):
 
     @property
     def nexus_enabled(self) -> bool:
-        return bool(self.core_url and (self.core_service_account or (self.nexusauth_email and self.nexusauth_password)))
+        """Employees come from Nexus Core (service account configured)."""
+        return bool(self.core_url and self.core_service_account)
 
     @property
     def core_sso_active(self) -> bool:

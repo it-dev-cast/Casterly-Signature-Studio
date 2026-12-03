@@ -127,10 +127,10 @@ export function EmployeeFormDialog({ employee, onClose, onSaved }: Props) {
     }
   }
 
-  // A nexusAuth employee's synced fields are read-only here; they are edited in nexusAuth.
+  // A Nexus Core employee's synced fields are read-only here; they are edited in Nexus Core.
   const fromNexus = !!employee?.managed_by_nexus
   const locked = (key: string) => fromNexus && (NEXUS_SYNCED_FIELDS as readonly string[]).includes(key)
-  // Photos copied from nexusAuth are stored as /uploads/photos/nexus-... (see backend nexus_sync.py).
+  // Photos copied from Nexus Core are stored as /uploads/photos/nexus-... (see backend nexus_sync.py).
   const photoFromNexus = fromNexus && values.profile_photo_url.startsWith('/uploads/photos/nexus-')
   const field = (key: keyof Omit<Values, 'is_active'>, label: string, extra: Record<string, unknown> = {}) => (
     <TextField
@@ -139,7 +139,7 @@ export function EmployeeFormDialog({ employee, onClose, onSaved }: Props) {
       onChange={set(key)}
       error={errors[key]}
       {...extra}
-      {...(locked(key) ? { disabled: true, required: false, hint: 'From nexusAuth' } : {})}
+      {...(locked(key) ? { disabled: true, required: false, hint: 'From Nexus Core' } : {})}
     />
   )
 
@@ -166,8 +166,8 @@ export function EmployeeFormDialog({ employee, onClose, onSaved }: Props) {
         {formError && <Alert>{formError}</Alert>}
         {fromNexus && (
           <Alert tone="info">
-            This employee comes from nexusAuth. Name, Employee ID, designation, department, company, email, phone,
-            LinkedIn, address and status are edited in nexusAuth and update here automatically. You can still set the
+            This employee comes from Nexus Core. Name, Employee ID, designation, department, company, email, phone,
+            LinkedIn, address and status are edited in Nexus Core and update here automatically. You can still set the
             signature-only details below.
           </Alert>
         )}
@@ -195,15 +195,15 @@ export function EmployeeFormDialog({ employee, onClose, onSaved }: Props) {
             {field('website', 'Website', { placeholder: 'www.example.com' })}
             {field('phone', 'Phone', { type: 'tel', placeholder: '+1 555 010 2000' })}
             {field('mobile', 'Mobile', { type: 'tel' })}
-            {/* The address comes only from nexusAuth (employee sync); it is shown here, never edited. */}
+            {/* The address comes only from Nexus Core (employee sync); it is shown here, never edited. */}
             <TextAreaField
               label="Address"
               value={employee?.address ?? ''}
               onChange={() => {}}
               rows={2}
               disabled
-              placeholder="Not set in nexusAuth"
-              hint="From nexusAuth. Add or change it in nexusAuth; it updates here automatically."
+              placeholder="Not set in Nexus Core"
+              hint="From Nexus Core. Add or change it in Nexus Core; it updates here automatically."
               containerClassName="sm:col-span-2"
             />
           </div>
@@ -213,7 +213,7 @@ export function EmployeeFormDialog({ employee, onClose, onSaved }: Props) {
           {photoFromNexus ? (
             <div className="flex items-center gap-4">
               <img src={assetUrl(values.profile_photo_url) ?? undefined} alt="" className="h-16 w-16 rounded-full object-cover" />
-              <p className="text-sm text-slate-500">From nexusAuth. Change or remove the photo in nexusAuth; it updates here automatically.</p>
+              <p className="text-sm text-slate-500">From Nexus Core. Change or remove the photo in Nexus Core; it updates here automatically.</p>
             </div>
           ) : (
             <ImageUpload
@@ -222,7 +222,7 @@ export function EmployeeFormDialog({ employee, onClose, onSaved }: Props) {
               value={values.profile_photo_url}
               onChange={set('profile_photo_url')}
               error={errors.profile_photo_url}
-              hint={fromNexus ? 'Square images work best. A photo added in nexusAuth replaces this one.' : 'Square images work best.'}
+              hint={fromNexus ? 'Square images work best. A photo added in Nexus Core replaces this one.' : 'Square images work best.'}
             />
           )}
         </FormSection>

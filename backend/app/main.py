@@ -28,7 +28,7 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        # Keep employees in sync with nexusAuth while the server runs (if configured).
+        # Keep employees in sync with Nexus Core while the server runs (if configured).
         stop = nexus_sync.start_background_sync(SessionLocal) if config.nexus_enabled else None
         yield
         if stop is not None:

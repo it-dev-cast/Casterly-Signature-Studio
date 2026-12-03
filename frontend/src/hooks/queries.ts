@@ -102,7 +102,7 @@ export const useBranding = () =>
   useQuery({ queryKey: keys.branding, queryFn: settingsApi.branding, staleTime: 5 * 60_000 })
 
 // -------------------------------------------------------------- mutations --
-/** nexusAuth sync status, polled so the Employees page shows changes made in nexusAuth. */
+/** Nexus Core sync status, polled so the Employees page shows changes made in Nexus Core. */
 export function useNexusSync() {
   const qc = useQueryClient()
   const status = useQuery({
