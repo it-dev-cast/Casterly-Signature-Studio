@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
+import { AlertTriangle } from 'lucide-react'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/design-system/components/ui/dialog'
 import { Button } from './Button'
-import { Modal } from './Modal'
 
+/** Confirmation on the shared Nexus centred dialog (same look as Core's ConfirmDialog). */
 interface ConfirmDialogProps {
   open: boolean
   title: string
@@ -28,27 +30,29 @@ export function ConfirmDialog({
   children,
 }: ConfirmDialogProps) {
   return (
-    <Modal
-      open={open}
-      onClose={onCancel}
-      title={title}
-      size="sm"
-      locked={loading}
-      footer={
-        <>
+    <Dialog open={open} onOpenChange={(next) => !next && !loading && onCancel()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <div className="flex items-center gap-2 pr-6">
+            {tone === 'danger' && <AlertTriangle className="h-5 w-5 shrink-0 text-ruby-600 dark:text-ruby-400" />}
+            <DialogTitle>{title}</DialogTitle>
+          </div>
+          <DialogDescription asChild>
+            <div className="space-y-4 text-sm text-slate-600 dark:text-gray-300">
+              <p>{message}</p>
+            </div>
+          </DialogDescription>
+        </DialogHeader>
+        {children && <div className="space-y-4 text-sm text-slate-600 dark:text-gray-300">{children}</div>}
+        <DialogFooter>
           <Button variant="secondary" onClick={onCancel} disabled={loading}>
             {cancelLabel}
           </Button>
           <Button variant={tone === 'danger' ? 'danger' : 'primary'} onClick={onConfirm} loading={loading}>
             {confirmLabel}
           </Button>
-        </>
-      }
-    >
-      <div className="space-y-4 text-sm text-slate-600">
-        <p>{message}</p>
-        {children}
-      </div>
-    </Modal>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -19,8 +19,8 @@ const ToastContext = createContext<ToastApi | null>(null)
 
 const styles: Record<ToastType, { icon: ReactNode; ring: string }> = {
   success: { icon: <CheckCircle2 className="h-5 w-5 text-emerald-600" />, ring: 'ring-emerald-600/20' },
-  error: { icon: <XCircle className="h-5 w-5 text-red-600" />, ring: 'ring-red-600/20' },
-  info: { icon: <Info className="h-5 w-5 text-brand-600" />, ring: 'ring-brand-600/20' },
+  error: { icon: <XCircle className="h-5 w-5 text-ruby-600" />, ring: 'ring-ruby-600/20' },
+  info: { icon: <Info className="h-5 w-5 text-primary-600" />, ring: 'ring-primary-600/20' },
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -55,10 +55,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             role={t.type === 'error' ? 'alert' : 'status'}
-            className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl bg-surface p-4 shadow-lg ring-1 ${styles[t.type].ring}`}
+            className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-4 shadow-float ring-1 ${styles[t.type].ring}`}
           >
             {styles[t.type].icon}
-            <p className="flex-1 text-sm text-slate-700">{t.message}</p>
+            <p className="flex-1 text-sm text-slate-700 dark:text-gray-200">{t.message}</p>
             <button type="button" onClick={() => dismiss(t.id)} className="text-slate-400 hover:text-slate-600" aria-label="Dismiss">
               <X className="h-4 w-4" />
             </button>

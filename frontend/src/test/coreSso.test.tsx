@@ -92,18 +92,19 @@ describe('Theme from Nexus Core', () => {
     },
   }
 
-  it('maps Core tokens onto Signature Studio colours', () => {
+  it('uses Core tokens as-is (same names as the shared design system)', () => {
     const vars = themeVariables(theme)
-    expect(vars['--color-brand-600']).toBe('#5e8a0e') // action colour = Core primary, not Core's sidebar brand
-    expect(vars['--color-brand-hover']).toBe('#4b700b')
+    expect(vars['--color-primary-600']).toBe('#5e8a0e')
+    expect(vars['--color-primary-700']).toBe('#4b700b')
+    expect(vars['--color-brand-600']).toBe('#3d3777')
     expect(vars['--color-slate-200']).toBe('#e2e4ef')
-    expect(vars['--color-surface']).toBe('#ffffff')
+    expect(vars['--color-card']).toBe('#ffffff')
     expect(vars['--font-sans']).toBe('Poppins, sans-serif')
   })
 
   it('applies the variables to the page', () => {
     applyCoreTheme(theme)
-    expect(document.documentElement.style.getPropertyValue('--color-brand-600')).toBe('#5e8a0e')
+    expect(document.documentElement.style.getPropertyValue('--color-primary-600')).toBe('#5e8a0e')
     expect(document.documentElement.dataset.coreTheme).toBe('1-v4')
   })
 })

@@ -34,6 +34,12 @@ the same sub-folders.
 
 Each module has `models/`, `schemas/`, `services/` and `routes/` (where it has them).
 
+## Frontend design system (shared with Nexus Core and Renew)
+
+- `frontend/src/design-system/` is a copy of Nexus Core's design system (`web/src/design-system/`): buttons, badges, cards, dialogs, drawers, tables, fields and page headers. Keep it in step with Core instead of changing it here.
+- `frontend/src/index.css` holds the same tokens as Core (`primary-*`, `card`, `muted`, `border`, ...). Live colours come from Core's theme API at start-up and apply directly.
+- `frontend/src/components/ui/` keeps Signature Studio's small component API (Button, Card, Modal, ConfirmDialog, Field, ...) built on the design system, so screens look the same as Core: Core sidebar and top bar, forms in the right-hand drawer, confirmations in the centred dialog.
+
 ## Contents
 
 - [Features](#features)

@@ -1,3 +1,4 @@
+import { Settings as SettingsIcon } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { OutlookAddinCard } from '../../components/common/OutlookAddinCard'
 import { Button } from '../../components/ui/Button'
@@ -106,7 +107,7 @@ export function SettingsPage() {
   const settings = useSettings()
   return (
     <>
-      <PageHeader title="Settings" description="Company-wide defaults applied to every signature." />
+      <PageHeader icon={SettingsIcon} hue="slate" title="Settings" description="Company-wide defaults applied to every signature." />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card title="Company" className="lg:col-span-2">
           {settings.isLoading ? (

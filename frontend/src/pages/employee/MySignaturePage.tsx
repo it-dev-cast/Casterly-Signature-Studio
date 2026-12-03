@@ -1,3 +1,4 @@
+import { PenLine as PenLineIcon } from 'lucide-react'
 import { BannerPreview } from '../../components/banners/BannerPreview'
 import { SignatureActions } from '../../components/signatures/SignatureActions'
 import { SignaturePreview } from '../../components/signatures/SignaturePreview'
@@ -22,7 +23,7 @@ export function MySignaturePage() {
 
   return (
     <>
-      <PageHeader title="My Signature" description="Your email signature, generated from your profile and the current company banner." />
+      <PageHeader icon={PenLineIcon} hue="emerald" title="My Signature" description="Your email signature, generated from your profile and the current company banner." />
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Card title="Preview" className="xl:col-span-2">

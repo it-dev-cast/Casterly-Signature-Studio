@@ -6,7 +6,7 @@ import { formatDateTime } from '../../utils/format'
 function Line({ tone, children }: { tone: 'ok' | 'info' | 'warn' | 'idle'; children: ReactNode }) {
   const icon = {
     ok: <CheckCircle2 className="h-4 w-4 text-emerald-600" />,
-    info: <Info className="h-4 w-4 text-brand-600" />,
+    info: <Info className="h-4 w-4 text-primary-600" />,
     warn: <AlertTriangle className="h-4 w-4 text-amber-600" />,
     idle: <Circle className="h-4 w-4 text-slate-300" />,
   }[tone]

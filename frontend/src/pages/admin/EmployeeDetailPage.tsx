@@ -18,7 +18,7 @@ import { formatDateTime } from '../../utils/format'
 
 const ext = (url: string | null) =>
   url ? (
-    <a href={url} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
+    <a href={url} target="_blank" rel="noreferrer" className="text-primary-700 hover:underline">
       {url}
     </a>
   ) : null

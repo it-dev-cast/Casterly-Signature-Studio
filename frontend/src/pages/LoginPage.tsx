@@ -89,8 +89,8 @@ export function LoginPage() {
           <p className="mt-1 text-sm text-slate-500">Manage company email signatures and banners.</p>
         </div>
 
-        <div className="relative space-y-5 overflow-hidden rounded-2xl border border-slate-200 bg-surface p-6 pt-7 shadow-sm">
-          <span className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-linear-to-r from-brand-600 via-brand-400 to-lime-accent" aria-hidden="true" />
+        <div className="relative space-y-5 overflow-hidden rounded-2xl border border-slate-200 bg-card p-6 pt-7 shadow-sm">
+          <span className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-linear-to-r from-primary-600 via-primary-400 to-brand-lime" aria-hidden="true" />
           {notice && <Alert tone="warning">{notice}</Alert>}
           {error && <Alert>{error}</Alert>}
 

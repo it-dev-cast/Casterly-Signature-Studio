@@ -29,7 +29,7 @@ export function OutlookAddinCard({ publicBaseUrl }: { publicBaseUrl: string }) {
           <ol className="mt-1 list-decimal space-y-1 pl-4">
             <li>
               Open Outlook and go to <strong>My Add-ins</strong> (on the web you can also open{' '}
-              <a className="text-brand-700 underline" href="https://aka.ms/olksideload" target="_blank" rel="noreferrer">
+              <a className="text-primary-700 underline" href="https://aka.ms/olksideload" target="_blank" rel="noreferrer">
                 aka.ms/olksideload
               </a>
               ).

@@ -63,7 +63,7 @@ export function ManualEmailDialog({ info, onClose }: { info: SetupLink; onClose:
         <div>
           <p className="mb-2 font-semibold text-slate-900">2. Open a new email</p>
           <div className="flex flex-wrap items-center gap-2">
-            <a className="inline-flex h-8 items-center gap-2 rounded-lg border border-slate-300 bg-surface px-3 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50" href={mailto}>
+            <a className="inline-flex h-8 items-center gap-2 rounded-lg border border-slate-300 bg-card px-3 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50" href={mailto}>
               <ExternalLink className="h-4 w-4" /> Open mail app
             </a>
             <span className="text-slate-500">or start a new email in Outlook yourself and fill in:</span>
@@ -81,7 +81,7 @@ export function ManualEmailDialog({ info, onClose }: { info: SetupLink; onClose:
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <dt className="w-16 text-slate-500">Link</dt>
-              <dd className="min-w-0 flex-1 truncate text-brand-700">{info.link}</dd>
+              <dd className="min-w-0 flex-1 truncate text-primary-700">{info.link}</dd>
               <CopyButton kind="link" onCopy={() => copyText(info.link)} />
             </div>
           </dl>

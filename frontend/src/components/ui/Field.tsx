@@ -1,11 +1,16 @@
+import { cn } from '@/lib/utils'
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 
+/** Field look of the shared Nexus design system (Core's Input / fields.tsx). */
 const control =
-  'block w-full rounded-lg border bg-surface px-3 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 ' +
-  'focus:outline-none focus:ring-2 disabled:bg-slate-50 disabled:text-slate-500'
+  'block w-full rounded-md border bg-[var(--color-muted)] px-3 text-sm text-slate-900 shadow-sm transition-colors placeholder:text-slate-400 ' +
+  'focus:bg-white focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-50 ' +
+  'dark:bg-gray-900 dark:text-gray-100 dark:placeholder:text-gray-500 dark:focus:bg-gray-900'
 
 const stateCls = (error?: string) =>
-  error ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20' : 'border-slate-300 focus:border-brand-500 focus:ring-brand-500/20'
+  error
+    ? 'border-ruby-400 focus:border-ruby-500 focus:ring-ruby-500/30'
+    : 'border-[var(--color-input-border)] focus:border-primary-500 focus:ring-primary-500 dark:border-gray-700'
 
 interface FieldShellProps {
   label: string
@@ -20,18 +25,18 @@ function FieldShell({ label, error, hint, required, className = '', children }: 
   const id = useId()
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined
   return (
-    <div className={className}>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-700">
+    <div className={cn('space-y-1.5', className)}>
+      <label htmlFor={id} className="block text-sm font-medium leading-none text-slate-700 dark:text-gray-300">
         {label}
-        {required && <span className="ml-0.5 text-red-500" aria-hidden="true">*</span>}
+        {required && <span className="ml-0.5 text-ruby-500" aria-hidden="true">*</span>}
       </label>
       {children(id, describedBy)}
       {error ? (
-        <p id={`${id}-error`} className="mt-1.5 text-xs text-red-600">
+        <p id={`${id}-error`} className="text-xs text-ruby-600 dark:text-ruby-400">
           {error}
         </p>
       ) : hint ? (
-        <p id={`${id}-hint`} className="mt-1.5 text-xs text-slate-500">
+        <p id={`${id}-hint`} className="text-xs text-slate-400 dark:text-gray-500">
           {hint}
         </p>
       ) : null}
@@ -60,7 +65,7 @@ export function TextField({ label, value, onChange, error, hint, required, conta
           aria-describedby={describedBy}
           required={required}
           autoComplete="off"
-          className={`${control} h-10 ${stateCls(error)} ${className}`}
+          className={cn(control, 'h-9', stateCls(error), className)}
           {...rest}
         />
       )}
@@ -89,7 +94,7 @@ export function TextAreaField({ label, value, onChange, error, hint, required, c
           aria-invalid={!!error || undefined}
           aria-describedby={describedBy}
           autoComplete="off"
-          className={`${control} py-2 ${stateCls(error)}`}
+          className={cn(control, 'py-2', stateCls(error))}
           {...rest}
         />
       )}
@@ -117,7 +122,7 @@ export function SelectField({ label, value, onChange, options, error, hint, requ
       aria-invalid={!!error || undefined}
       aria-describedby={describedBy}
       aria-label={hideLabel ? label : undefined}
-      className={`${control} h-10 pr-8 ${stateCls(error)}`}
+      className={cn(control, 'h-9 pr-8', stateCls(error))}
       {...rest}
     >
       {options.map((o) => (
@@ -153,13 +158,13 @@ export function Toggle({ label, description, checked, onChange, disabled }: Togg
         aria-label={label}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-50 ${checked ? 'bg-brand-600' : 'bg-slate-300'}`}
+        className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-50 ${checked ? 'bg-primary-600' : 'bg-slate-300'}`}
       >
         <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-4' : 'translate-x-0.5'}`} />
       </button>
       <span>
-        <span className="block text-sm font-medium text-slate-700">{label}</span>
-        {description && <span className="block text-xs text-slate-500">{description}</span>}
+        <span className="block text-sm font-medium text-slate-700 dark:text-gray-300">{label}</span>
+        {description && <span className="block text-xs text-slate-400 dark:text-gray-500">{description}</span>}
       </span>
     </label>
   )
@@ -169,8 +174,8 @@ export function FormSection({ title, description, children }: { title: string; d
   return (
     <fieldset className="space-y-4">
       <div>
-        <legend className="text-sm font-semibold text-slate-900">{title}</legend>
-        {description && <p className="mt-0.5 text-xs text-slate-500">{description}</p>}
+        <legend className="text-eyebrow text-slate-500 dark:text-gray-400">{title}</legend>
+        {description && <p className="mt-1 text-xs text-slate-400 dark:text-gray-500">{description}</p>}
       </div>
       {children}
     </fieldset>

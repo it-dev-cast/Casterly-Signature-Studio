@@ -40,6 +40,7 @@ describe('Company branding', () => {
       current_banner: null,
       active_template: null,
     })
+    localStorage.setItem('sigstudio.sidebar.collapsed', '0') // expanded sidebar (narrow windows start collapsed)
     renderApp('/admin/overview', { token: 'tok' })
     expect((await screen.findAllByText('Casterly Private Limited')).length).toBeGreaterThan(0)
     expect(screen.getAllByText('Signature Studio').length).toBeGreaterThan(0)
