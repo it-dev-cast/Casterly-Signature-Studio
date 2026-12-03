@@ -63,7 +63,7 @@ export function ImageUpload({ label, kind, value, onChange, error, required, hin
         {label}
         {required && <span className="ml-0.5 text-red-500" aria-hidden="true">*</span>}
       </p>
-      <div className={`rounded-lg border ${shownError ? 'border-red-300' : 'border-slate-300'} bg-surface p-3`}>
+      <div className={`rounded-lg border ${shownError ? 'border-red-300' : 'border-slate-300'} bg-card p-3`}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className={`flex shrink-0 items-center justify-center overflow-hidden bg-slate-100 ${frameClass[kind]}`}>
             {preview ? (

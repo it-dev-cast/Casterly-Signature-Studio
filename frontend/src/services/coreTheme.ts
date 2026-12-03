@@ -2,8 +2,8 @@
  * Theme from Nexus Core (03 Dec 2026): colours come from Core for every Nexus app.
  *
  * Core sends tokens such as "color.primary-600" -> CSS variable --color-primary-600 (Tailwind 4
- * colour variables). Signature Studio's own colour names are pointed at Core's equivalents below,
- * so every screen follows Core's theme. If Core is unreachable the built-in colours in index.css stay.
+ * colour variables). Signature Studio uses the same design-system token names as Core and Renew,
+ * so every token applies directly. If Core is unreachable the built-in colours in index.css stay.
  */
 import { request } from './http'
 
@@ -20,32 +20,14 @@ export interface CoreTheme {
   tokens: Record<string, CoreThemeToken>
 }
 
-const SHADES = ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900']
-
-/** Signature Studio name -> Core token key. Core's "primary" is the action colour. */
-export const ALIASES: Record<string, string> = {
-  ...Object.fromEntries(SHADES.map((s) => [`color.brand-${s}`, `color.primary-${s}`])),
-  'color.brand-hover': 'color.primary-700',
-  'color.surface': 'color.card',
-  'color.lime-accent': 'color.brand-lime',
-}
-
 export function toCssVariable(tokenKey: string): string {
   return `--${tokenKey.replace('.', '-')}`
 }
 
-/** Variables to set, in order: Core's own tokens, then Signature Studio's names pointing at them. */
+/** CSS variables for a Core theme. Signature Studio uses the shared design-system names, so tokens apply as-is. */
 export function themeVariables(theme: CoreTheme): Record<string, string> {
   const vars: Record<string, string> = {}
-  for (const [key, token] of Object.entries(theme.tokens)) {
-    // Core's "brand" palette is Core's sidebar purple; here "brand" means the action colour (aliases below).
-    if (key.startsWith('color.brand-') && key !== 'color.brand-lime') continue
-    vars[toCssVariable(key)] = token.light
-  }
-  for (const [ours, core] of Object.entries(ALIASES)) {
-    const token = theme.tokens[core]
-    if (token) vars[toCssVariable(ours)] = token.light
-  }
+  for (const [key, token] of Object.entries(theme.tokens)) vars[toCssVariable(key)] = token.light
   return vars
 }
 

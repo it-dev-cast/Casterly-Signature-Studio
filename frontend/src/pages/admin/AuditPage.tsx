@@ -1,4 +1,4 @@
-import { Search } from 'lucide-react'
+import { Search, ScrollText as ScrollTextIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Badge, type Tone } from '../../components/ui/Badge'
 import { Card } from '../../components/ui/Card'
@@ -43,7 +43,7 @@ export function AuditPage() {
 
   return (
     <>
-      <PageHeader title="Audit Logs" description="Every sign-in and change made in Signature Studio." />
+      <PageHeader icon={ScrollTextIcon} hue="slate" title="Audit Logs" description="Every sign-in and change made in Signature Studio." />
       <Card bodyClassName="">
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 md:flex-row">
           <div className="relative flex-1">
@@ -55,7 +55,7 @@ export function AuditPage() {
               onChange={(e) => { setSearch(e.target.value); setPage(1) }}
               placeholder="Search descriptions"
               aria-label="Search audit logs"
-              className="h-10 w-full rounded-lg border border-slate-300 pl-9 pr-3 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              className="h-10 w-full rounded-lg border border-slate-300 pl-9 pr-3 text-sm shadow-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
             />
           </div>
           <SelectField
@@ -87,7 +87,7 @@ export function AuditPage() {
                     <th className={`${table.th} hidden lg:table-cell`}>Entity</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 bg-surface">
+                <tbody className="divide-y divide-slate-100 bg-card">
                   {items.map((log) => (
                     <tr key={log.id} className={table.row}>
                       <td className={`${table.td} whitespace-nowrap text-slate-500`}>{formatDateTime(log.created_at)}</td>

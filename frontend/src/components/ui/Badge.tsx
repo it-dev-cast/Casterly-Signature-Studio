@@ -1,23 +1,25 @@
 import type { ReactNode } from 'react'
+import { Badge as DsBadge } from '@/design-system/components/ui/badge'
 import type { BannerStatus } from '../../types/api'
 
 export type Tone = 'gray' | 'green' | 'blue' | 'amber' | 'red' | 'violet'
 
-const tones: Record<Tone, string> = {
-  gray: 'bg-slate-100 text-slate-700 ring-slate-500/15',
-  green: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-  blue: 'bg-brand-50 text-brand-700 ring-brand-600/20',
-  amber: 'bg-amber-50 text-amber-800 ring-amber-600/20',
-  red: 'bg-red-50 text-red-700 ring-red-600/20',
-  violet: 'bg-lime-soft text-[#5b6817] ring-lime-accent/60',
-}
+/** Tone -> shared design-system badge variant (same pills as Core and Renew). */
+const VARIANT = {
+  gray: 'slate',
+  green: 'success',
+  blue: 'default',
+  amber: 'warning',
+  red: 'destructive',
+  violet: 'info',
+} as const
 
 export function Badge({ tone = 'gray', children, dot }: { tone?: Tone; children: ReactNode; dot?: boolean }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${tones[tone]}`}>
+    <DsBadge variant={VARIANT[tone]}>
       {dot && <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />}
       {children}
-    </span>
+    </DsBadge>
   )
 }
 

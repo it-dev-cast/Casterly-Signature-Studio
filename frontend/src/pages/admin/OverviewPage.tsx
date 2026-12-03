@@ -1,4 +1,4 @@
-import { FileImage, ImagePlus, LayoutTemplate, Megaphone, PenLine, UserCheck, UserPlus, Users } from 'lucide-react'
+import { FileImage, ImagePlus, LayoutTemplate, Megaphone, PenLine, UserCheck, UserPlus, Users, LayoutDashboard as LayoutDashboardIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { CurrentBannerCard } from '../../components/banners/CurrentBannerCard'
@@ -31,6 +31,8 @@ export function OverviewPage() {
   return (
     <>
       <PageHeader
+        icon={LayoutDashboardIcon}
+        hue="sky"
         title="Overview"
         description={`${greeting()}. Here's how Casterly's email signatures look right now.`}
         actions={

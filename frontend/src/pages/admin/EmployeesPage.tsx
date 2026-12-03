@@ -1,4 +1,4 @@
-import { Eye, Pencil, Plus, Power, Search, Trash2, UserPlus } from 'lucide-react'
+import { Eye, Pencil, Plus, Power, Search, Trash2, UserPlus, Users as UsersIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { EmployeeFormDialog } from '../../components/employees/EmployeeFormDialog'
@@ -74,6 +74,8 @@ export function EmployeesPage() {
   return (
     <>
       <PageHeader
+        icon={UsersIcon}
+        hue="violet"
         title="Employees"
         description="Personal details used to generate each employee's signature."
         actions={
@@ -99,7 +101,7 @@ export function EmployeesPage() {
               onChange={(e) => { setSearch(e.target.value); setPage(1) }}
               placeholder="Search by name, email, ID or designation"
               aria-label="Search employees"
-              className="h-10 w-full rounded-lg border border-slate-300 pl-9 pr-3 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              className="h-10 w-full rounded-lg border border-slate-300 pl-9 pr-3 text-sm shadow-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
             />
           </div>
           <div className="grid grid-cols-2 gap-3 md:flex">
@@ -157,14 +159,14 @@ export function EmployeesPage() {
                     <th className={`${table.th} text-right`}>Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 bg-surface">
+                <tbody className="divide-y divide-slate-100 bg-card">
                   {items.map((e) => (
                     <tr key={e.id} className={table.row}>
                       <td className={table.td}>
                         <Link to={`/admin/employees/${e.id}`} className="flex items-center gap-3">
                           <Avatar name={e.full_name} src={e.profile_photo_url} />
                           <div className="min-w-0">
-                            <p className="truncate font-medium text-slate-900 hover:text-brand-700">{e.full_name}</p>
+                            <p className="truncate font-medium text-slate-900 hover:text-primary-700">{e.full_name}</p>
                             <p className="truncate text-xs text-slate-500 xl:hidden">{e.email}</p>
                           </div>
                         </Link>

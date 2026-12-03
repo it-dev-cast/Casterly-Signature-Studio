@@ -1,4 +1,4 @@
-import { Archive, Eye, ImagePlus, Pencil, Plus, Send, Trash2, XCircle } from 'lucide-react'
+import { Archive, Eye, ImagePlus, Pencil, Plus, Send, Trash2, XCircle, Image as ImageIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { ArchiveConfirmDialog, DeleteBannerDialog, PublishConfirmDialog, UnpublishConfirmDialog } from '../../components/banners/BannerDialogs'
@@ -127,6 +127,8 @@ export function BannersPage() {
   return (
     <>
       <PageHeader
+        icon={ImageIcon}
+        hue="orange"
         title="Banners"
         description="One published banner is added to every employee signature automatically."
         actions={
@@ -197,7 +199,7 @@ export function BannersPage() {
                     <th className={`${table.th} text-right`}>Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 bg-surface">
+                <tbody className="divide-y divide-slate-100 bg-card">
                   {rows.map((b) => (
                     <tr key={b.id} className={table.row}>
                       <td className={table.td}>

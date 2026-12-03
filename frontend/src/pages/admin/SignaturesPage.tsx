@@ -1,3 +1,4 @@
+import { PenLine as PenLineIcon } from 'lucide-react'
 import { useState } from 'react'
 import { BannerPreview } from '../../components/banners/BannerPreview'
 import { EmployeePicker } from '../../components/employees/EmployeePicker'
@@ -28,6 +29,8 @@ export function SignaturesPage() {
   return (
     <>
       <PageHeader
+        icon={PenLineIcon}
+        hue="emerald"
         title="Signatures"
         description="Preview, copy or download any employee's generated email signature."
       />

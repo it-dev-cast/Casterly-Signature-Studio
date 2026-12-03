@@ -28,7 +28,7 @@ function ColorField({ label, value, onChange, error }: { label: string; value: s
           aria-label={`${label} picker`}
           value={isHexColor(value) ? value : '#000000'}
           onChange={(e) => onChange(e.target.value.toUpperCase())}
-          className="h-10 w-12 cursor-pointer rounded-md border border-slate-300 bg-surface p-1"
+          className="h-10 w-12 cursor-pointer rounded-md border border-slate-300 bg-card p-1"
         />
         <TextField label={`${label} hex`} value={value} onChange={onChange} error={error} containerClassName="flex-1 [&>label]:sr-only" />
       </div>

@@ -33,14 +33,14 @@ export function SsoCallbackPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-sm space-y-5 rounded-2xl border border-slate-200 bg-surface p-6 text-center shadow-sm">
+      <div className="w-full max-w-sm space-y-5 rounded-2xl border border-slate-200 bg-card p-6 text-center shadow-sm">
         <div className="flex justify-center">
           <CompanyBrand variant="login" />
         </div>
         {error ? (
           <>
             <Alert>{error}</Alert>
-            <Link to="/login" replace className="inline-block text-sm font-medium text-brand-700 hover:underline">
+            <Link to="/login" replace className="inline-block text-sm font-medium text-primary-700 hover:underline">
               Back to sign in
             </Link>
           </>

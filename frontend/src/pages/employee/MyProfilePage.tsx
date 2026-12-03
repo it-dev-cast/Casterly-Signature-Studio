@@ -1,3 +1,4 @@
+import { UserRound as UserRoundIcon } from 'lucide-react'
 import { ActiveBadge } from '../../components/ui/Badge'
 import { ButtonLink } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -16,6 +17,8 @@ export function MyProfilePage() {
   return (
     <>
       <PageHeader
+        icon={UserRoundIcon}
+        hue="violet"
         title="My Profile"
         description="The information used in your email signature."
         actions={<ButtonLink to="/employee/signature" variant="primary">View my signature</ButtonLink>}

@@ -1,12 +1,14 @@
+import type { ReactNode } from 'react'
+import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
-import { useEffect, useId, useRef, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
-import { IconButton } from './Button'
+import { DialogOverlay } from '@/design-system/components/ui/dialog'
+import { cn } from '@/lib/utils'
 
+/**
+ * Create/edit panel in the shared Nexus right-hand drawer (same as Core's and Renew's FormDrawer),
+ * with a sticky footer for the actions. Radix handles focus, Escape and stacked dialogs.
+ */
 const widths = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' }
-
-// Stack of open modals so Escape only closes the top-most one (e.g. a confirm over an editor).
-const openStack: string[] = []
 
 interface ModalProps {
   open: boolean
@@ -21,68 +23,50 @@ interface ModalProps {
 }
 
 export function Modal({ open, onClose, title, description, children, footer, size = 'md', locked }: ModalProps) {
-  const titleId = useId()
-  const panelRef = useRef<HTMLDivElement>(null)
-  const closeRef = useRef(onClose)
-  const lockedRef = useRef(locked)
-  useEffect(() => {
-    closeRef.current = onClose
-    lockedRef.current = locked
-  })
-
-  useEffect(() => {
-    if (!open) return
-    const previous = document.activeElement as HTMLElement | null
-    openStack.push(titleId)
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !lockedRef.current && openStack[openStack.length - 1] === titleId) closeRef.current()
-    }
-    document.addEventListener('keydown', onKey)
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    // Focus the first form control, or the panel itself.
-    const first = panelRef.current?.querySelector<HTMLElement>('input, select, textarea')
-    ;(first ?? panelRef.current)?.focus()
-    return () => {
-      openStack.splice(openStack.lastIndexOf(titleId), 1)
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = overflow
-      previous?.focus?.()
-    }
-  }, [open, titleId])
-
-  if (!open) return null
-
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
-      <div className="absolute inset-0 bg-black/50" aria-hidden="true" onClick={() => !locked && onClose()} />
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        className={`relative flex max-h-[92vh] w-full ${widths[size]} flex-col rounded-t-2xl bg-surface shadow-xl outline-none sm:rounded-2xl`}
-      >
-        <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-4">
-          <div>
-            <h2 id={titleId} className="text-lg font-semibold text-slate-900">
-              {title}
-            </h2>
-            {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
-          </div>
-          <IconButton label="Close" onClick={onClose} disabled={locked}>
-            <X className="h-5 w-5" />
-          </IconButton>
-        </header>
-        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
-        {footer && (
-          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-4 sm:rounded-b-2xl">
-            {footer}
-          </footer>
-        )}
-      </div>
-    </div>,
-    document.body,
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={(next) => !next && !locked && onClose()}>
+      <DialogPrimitive.Portal>
+        <DialogOverlay />
+        <DialogPrimitive.Content
+          onOpenAutoFocus={(e) => {
+            // Focus the first form control, like the rest of the Nexus forms.
+            const first = (e.currentTarget as HTMLElement).querySelector<HTMLElement>('input, select, textarea')
+            if (first) {
+              e.preventDefault()
+              first.focus()
+            }
+          }}
+          className={cn(
+            'fixed inset-y-0 right-0 z-50 flex h-full w-full flex-col border-l border-[var(--color-border)] bg-[var(--color-card)] shadow-float outline-none',
+            'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right data-[state=closed]:duration-200 data-[state=open]:duration-200',
+            widths[size],
+          )}
+        >
+          <header className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--color-border)] px-6 py-4">
+            <div className="min-w-0">
+              <DialogPrimitive.Title className="text-base font-semibold text-[var(--color-card-foreground)]">{title}</DialogPrimitive.Title>
+              {description ? (
+                <DialogPrimitive.Description className="mt-1 text-sm text-[var(--color-muted-foreground)]">{description}</DialogPrimitive.Description>
+              ) : (
+                <DialogPrimitive.Description className="sr-only">{typeof title === 'string' ? title : 'Dialog'}</DialogPrimitive.Description>
+              )}
+            </div>
+            <DialogPrimitive.Close
+              aria-label="Close"
+              disabled={locked}
+              className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:opacity-50 dark:hover:bg-gray-800 dark:hover:text-gray-300"
+            >
+              <X className="h-4 w-4" />
+            </DialogPrimitive.Close>
+          </header>
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
+          {footer && (
+            <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[var(--color-border)] bg-[var(--color-card)] px-6 py-4">
+              {footer}
+            </footer>
+          )}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   )
 }

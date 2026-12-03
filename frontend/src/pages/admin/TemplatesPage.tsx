@@ -1,4 +1,4 @@
-import { CheckCircle2, Pencil, Plus } from 'lucide-react'
+import { CheckCircle2, Pencil, Plus, LayoutTemplate as LayoutTemplateIcon } from 'lucide-react'
 import { useState } from 'react'
 import { EmployeePicker } from '../../components/employees/EmployeePicker'
 import { SignaturePreview } from '../../components/signatures/SignaturePreview'
@@ -37,6 +37,8 @@ export function TemplatesPage() {
   return (
     <>
       <PageHeader
+        icon={LayoutTemplateIcon}
+        hue="cyan"
         title="Templates"
         description="The active template is used for every employee signature."
         actions={
@@ -65,8 +67,8 @@ export function TemplatesPage() {
               <div
                 key={t.id}
                 onClick={() => setSelected(t.id)}
-                className={`w-full cursor-pointer rounded-xl border bg-surface p-4 text-left shadow-sm transition-colors ${
-                  selectedTemplate?.id === t.id ? 'border-brand-500 ring-2 ring-brand-500/15' : 'border-slate-200 hover:border-slate-300'
+                className={`w-full cursor-pointer rounded-xl border bg-card p-4 text-left shadow-sm transition-colors ${
+                  selectedTemplate?.id === t.id ? 'border-primary-500 ring-2 ring-primary-500/15' : 'border-slate-200 hover:border-slate-300'
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -75,7 +77,7 @@ export function TemplatesPage() {
                       type="button"
                       onClick={() => setSelected(t.id)}
                       aria-pressed={selectedTemplate?.id === t.id}
-                      className="font-semibold text-slate-900 hover:text-brand-700"
+                      className="font-semibold text-slate-900 hover:text-primary-700"
                     >
                       {t.name}
                     </button>
