@@ -45,9 +45,36 @@ class Settings(BaseSettings):
     nexusauth_password: str = ""
     nexusauth_sync_seconds: int = 30
 
+    # Nexus Core alignment (03 Dec 2026, CAS-IT-SIG-2026-001), same model as Renew:
+    # - CORE_SSO_ENABLED shows "Sign in with Nexus Core"; CORE_APP_CODE is this app's code in Core.
+    # - LOCAL_LOGIN_ENABLED keeps the email/password form as a fallback until switch-over.
+    # - CORE_CLIENT_ID / CORE_CLIENT_SECRET: Core service account used by the employee sync
+    #   (replaces NEXUSAUTH_EMAIL / NEXUSAUTH_PASSWORD, which still work during the switch).
+    # - CORE_WEBHOOK_SECRET: secret of Core's webhook subscription (employee.* events).
+    core_base_url: str = ""  # defaults to NEXUSAUTH_URL when empty
+    core_sso_enabled: bool = False
+    core_app_code: str = "SIGNATURE"
+    core_sso_timeout_seconds: float = 10.0
+    local_login_enabled: bool = True
+    core_client_id: str = ""
+    core_client_secret: str = ""
+    core_webhook_secret: str = ""
+
+    @property
+    def core_url(self) -> str:
+        return (self.core_base_url or self.nexusauth_url).rstrip("/")
+
+    @property
+    def core_service_account(self) -> bool:
+        return bool(self.core_client_id and self.core_client_secret)
+
     @property
     def nexus_enabled(self) -> bool:
-        return bool(self.nexusauth_url and self.nexusauth_email and self.nexusauth_password)
+        return bool(self.core_url and (self.core_service_account or (self.nexusauth_email and self.nexusauth_password)))
+
+    @property
+    def core_sso_active(self) -> bool:
+        return bool(self.core_sso_enabled and self.core_url)
 
     @property
     def smtp_enabled(self) -> bool:

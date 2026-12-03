@@ -13,6 +13,7 @@ import { TemplatesPage } from '../pages/admin/TemplatesPage'
 import { MyProfilePage } from '../pages/employee/MyProfilePage'
 import { MySignaturePage } from '../pages/employee/MySignaturePage'
 import { LoginPage } from '../pages/LoginPage'
+import { SsoCallbackPage } from '../pages/SsoCallbackPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { ProtectedRoute } from './ProtectedRoute'
 
@@ -27,6 +28,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/sso/callback" element={<SsoCallbackPage />} />
 
       <Route
         path="/admin"

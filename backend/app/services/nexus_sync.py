@@ -64,6 +64,10 @@ class NexusAuthError(Exception):
     """nexusAuth could not be reached, rejected the sign-in or returned something unexpected."""
 
 
+class NexusAuthNotFound(NexusAuthError):
+    """The requested record does not exist in Nexus Core (404)."""
+
+
 class NexusAuthLoginRejected(NexusAuthError):
     """Wrong credentials. The background sync stops retrying so nexusAuth doesn't lock the account."""
 
@@ -72,10 +76,14 @@ class NexusAuthLoginRejected(NexusAuthError):
 class NexusAuthClient:
     """Minimal nexusAuth API client: sign in, keep the token fresh, read paged lists."""
 
-    def __init__(self, base_url: str, email: str, password: str, transport: httpx.BaseTransport | None = None):
+    def __init__(self, base_url: str, email: str = "", password: str = "", transport: httpx.BaseTransport | None = None,
+                 client_id: str = "", client_secret: str = ""):
         self.base_url = base_url.rstrip("/")
         self.email = email
         self.password = password
+        # Core service account (preferred, as Renew): client-credentials token, no person's password.
+        self.client_id = client_id
+        self.client_secret = client_secret
         self._http = httpx.Client(base_url=self.base_url, timeout=15, transport=transport)
         self._access: str | None = None
         self._refresh: str | None = None
@@ -90,6 +98,9 @@ class NexusAuthClient:
         self._expires_at = time.monotonic() + max(int(data.get("expires_in", 60)) - 30, 10)
 
     def _login(self) -> None:
+        if self.client_id and self.client_secret:
+            self._service_login()
+            return
         try:
             r = self._http.post("/api/v1/auth/login", json={"email": self.email, "password": self.password})
         except httpx.HTTPError as err:
@@ -104,6 +115,24 @@ class NexusAuthClient:
         if r.status_code != 200:
             raise NexusAuthError(f"nexusAuth sign-in failed (HTTP {r.status_code}).")
         self._store_tokens(r.json()["data"])
+
+    def _service_login(self) -> None:
+        try:
+            r = self._http.post("/api/v1/auth/token", json={
+                "grant_type": "client_credentials", "client_id": self.client_id, "client_secret": self.client_secret,
+            })
+        except httpx.HTTPError as err:
+            raise NexusAuthError(f"Cannot reach Nexus Core at {self.base_url} ({err.__class__.__name__}).") from None
+        if r.status_code in (400, 401, 403):
+            raise NexusAuthLoginRejected(
+                "Nexus Core refused the service account. Check CORE_CLIENT_ID and CORE_CLIENT_SECRET "
+                "(Core \u2192 Service Accounts; the account must be active)."
+            )
+        if r.status_code != 200:
+            raise NexusAuthError(f"Nexus Core service-account sign-in failed (HTTP {r.status_code}).")
+        body = r.json()
+        self._store_tokens(body.get("data", body))
+        self._refresh = None  # service accounts simply request a new token
 
     def _refresh_tokens(self) -> bool:
         if not self._refresh:
@@ -137,6 +166,8 @@ class NexusAuthClient:
                 raise NexusAuthError(
                     "The nexusAuth account has no permission to read employees. Use an operator or admin account."
                 )
+            if r.status_code == 404:
+                raise NexusAuthNotFound(f"{path} was not found in Nexus Core.")
             if r.status_code != 200:
                 raise NexusAuthError(f"nexusAuth returned HTTP {r.status_code} for {path}.")
             return r.json()["data"]
@@ -169,6 +200,10 @@ class NexusAuthClient:
 
     def employees(self) -> list[dict]:
         return self.list_all("/api/v1/employees", {"include_exited": "true", "sort_by": "id", "sort_dir": "asc"})
+
+    def employee(self, employee_id: int) -> dict:
+        """One employee (exited ones included). Raises NexusAuthNotFound when it no longer exists."""
+        return self._get(f"/api/v1/employees/{int(employee_id)}", {})
 
     def companies(self) -> dict[int, str]:
         try:
@@ -425,13 +460,22 @@ class _State:
 _state = _State()
 
 
+def _settings_key(s) -> tuple:
+    if s.core_service_account:
+        return (s.core_url, "service", s.core_client_id, s.core_client_secret)
+    return (s.core_url, "user", s.nexusauth_email, s.nexusauth_password)
+
+
 def _client_for_settings() -> NexusAuthClient:
     s = get_settings()
-    key = (s.nexusauth_url, s.nexusauth_email, s.nexusauth_password)
+    key = _settings_key(s)
     if _state.client is None or _state.client_key != key:
         if _state.client is not None:
             _state.client.close()
-        _state.client = NexusAuthClient(*key)
+        if s.core_service_account:
+            _state.client = NexusAuthClient(s.core_url, client_id=s.core_client_id, client_secret=s.core_client_secret)
+        else:
+            _state.client = NexusAuthClient(s.core_url, s.nexusauth_email, s.nexusauth_password)
         _state.client_key = key
     return _state.client
 
@@ -460,7 +504,9 @@ def status() -> dict:
     s = get_settings()
     return {
         "enabled": s.nexus_enabled,
-        "url": s.nexusauth_url or None,
+        "url": s.core_url or None,
+        "auth": "service_account" if s.core_service_account else ("user_login" if s.nexusauth_email else None),
+        "webhook": bool(s.core_webhook_secret),
         "interval_seconds": s.nexusauth_sync_seconds,
         "synced_fields": [*SYNCED_FIELDS, "profile_photo_url"],
         "last_success_at": _state.last_success_at,
@@ -477,7 +523,7 @@ def start_background_sync(db_factory) -> threading.Event:
     def loop() -> None:
         while not stop.is_set():
             s = get_settings()
-            key = (s.nexusauth_url, s.nexusauth_email, s.nexusauth_password)
+            key = _settings_key(s)
             try:
                 if _state.rejected_key != key:  # don't keep retrying a refused password
                     run_sync(db_factory)
@@ -487,3 +533,36 @@ def start_background_sync(db_factory) -> threading.Event:
 
     threading.Thread(target=loop, name="nexusauth-sync", daemon=True).start()
     return stop
+
+
+# ------------------------------------------------------ Core webhook (one employee) --
+def sync_one_employee(db_factory, nexus_id: int, client: NexusAuthClient | None = None) -> SyncReport:
+    """Copy one employee at once after a Core webhook (employee.* event). An employee that no
+    longer exists in Core is deactivated here, never deleted. Raises NexusAuthError when Core
+    cannot be reached, so Core retries the delivery."""
+    with _state.lock:
+        client = client or _client_for_settings()
+        report = SyncReport(started_at=utcnow(), total_remote=1)
+        db = db_factory()
+        try:
+            try:
+                remote = client.employee(nexus_id)
+            except NexusAuthNotFound:
+                employee = db.scalar(select(Employee).where(Employee.nexus_employee_id == int(nexus_id)))
+                if employee is not None and employee.is_active:
+                    employee.is_active = False
+                    _apply_login(db, employee)
+                    _audit(db, AuditAction.EMPLOYEE_DEACTIVATED, employee, "Deactivated (no longer in nexusAuth)")
+                    report.deactivated += 1
+                db.commit()
+                report.ok = True
+                report.finished_at = utcnow()
+                return report
+            companies = client.companies()
+            _upsert(db, remote, companies, report, client)
+            db.commit()
+            report.ok = True
+        finally:
+            db.close()
+        report.finished_at = utcnow()
+        return report

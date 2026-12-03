@@ -58,6 +58,8 @@ def create_app() -> FastAPI:
     for module in (auth, employees, banners, installer, signatures, templates, overview, audit, settings, uploads,
                    integrations):
         api.include_router(module.router)
+    api.include_router(integrations.core_router)
+    api.include_router(auth.theme_router)
     api.include_router(settings.branding_router)
     api.include_router(installer.public_router)
     api.include_router(setup.admin_router)

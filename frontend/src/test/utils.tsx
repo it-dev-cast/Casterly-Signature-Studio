@@ -1,3 +1,4 @@
+import { tokenStorage } from '../services/tokenStorage'
 import { QueryClient } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import type { ReactNode } from 'react'
@@ -85,7 +86,7 @@ export const stripHtml = (b: BannerWithHtml): Banner => {
 
 /** Render the whole app at `route`. Pass `token` to start signed in (authApi.me must be mocked). */
 export function renderApp(route: string, { token }: { token?: string } = {}) {
-  if (token) sessionStorage.setItem('sigstudio.token', token)
+  if (token) tokenStorage.set(token)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
     <MemoryRouter initialEntries={[route]}>
