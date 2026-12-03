@@ -9,12 +9,12 @@ from PIL import Image
 
 from app import branding
 from app.core.config import get_settings
-from app.renderers import LAYOUTS
-from app.renderers.banner import BANNER_WIDTH
-from app.renderers.classic import LOGO_BOX, LOGO_GAP, PHOTO, PHOTO_GAP
-from app.renderers.context import BannerView, EmployeeView, LogoView, SignatureContext, TemplateStyle
-from app.renderers.html_utils import image_cell
-from app.services.signature_photo import STYLE, signature_photo_path, square_photo_png
+from app.modules.signatures.renderers import LAYOUTS
+from app.modules.signatures.renderers.banner import BANNER_WIDTH
+from app.modules.signatures.renderers.classic import LOGO_BOX, LOGO_GAP, PHOTO, PHOTO_GAP
+from app.modules.signatures.renderers.context import BannerView, EmployeeView, LogoView, SignatureContext, TemplateStyle
+from app.modules.signatures.renderers.html_utils import image_cell
+from app.modules.signatures.services.signature_photo import STYLE, signature_photo_path, square_photo_png
 from tests.conftest import create_banner, legacy_banner, make_employee, publish
 
 EMPLOYEE = EmployeeView(

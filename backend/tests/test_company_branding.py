@@ -3,7 +3,7 @@ employee details (just above the banner), with only an on/off switch in Settings
 import re
 
 from app import branding
-from app.renderers.html_utils import image_cell
+from app.modules.signatures.renderers.html_utils import image_cell
 from tests.conftest import create_banner, publish
 
 SETTINGS = {"company_name": "Casterly Private Limited", "company_website": None, "legal_disclaimer": None}

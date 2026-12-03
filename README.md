@@ -14,6 +14,26 @@ generated signature at once, with no employee record modified.
 
 ---
 
+
+## Backend code layout (Nexus Core standard)
+
+The backend follows the same layout as Nexus Core: code is grouped by business area, each area with
+the same sub-folders.
+
+| Folder | What lives there |
+|---|---|
+| `app/modules/identity` | Users, sign-in (Sign in with Nexus Core, local fallback), sessions |
+| `app/modules/employees` | Employee records (copied from Nexus Core) and their signature-only fields |
+| `app/modules/signatures` | Templates, signature rendering (`renderers/`), signature photos |
+| `app/modules/banners` | Banners and the live banner image |
+| `app/modules/outlook` | Outlook add-in, classic Outlook installer, employee setup page |
+| `app/modules/platform` | Settings, audit log, overview, uploads and storage, email, theme from Nexus Core |
+| `app/modules/integrations` | Nexus Core employee sync (service account) and Core webhook |
+| `app/core` | Shared: settings, security, errors, API envelope, request IDs and logs, rate limits |
+| `app/database` | Database connection, shared column types, and `models/__init__.py` (one list of every model, used by Alembic) |
+
+Each module has `models/`, `schemas/`, `services/` and `routes/` (where it has them).
+
 ## Contents
 
 - [Features](#features)
@@ -327,8 +347,8 @@ The generated HTML is built for email clients:
 - Images always use **absolute** URLs built from `PUBLIC_BASE_URL`. Uploaded files are stored as
   `/uploads/...` paths, so changing the domain later updates every signature.
 
-To add a new design, write a `render(ctx) -> str` module in `app/renderers/` and register it in
-`app/renderers/__init__.py::LAYOUTS`. Admins can then create templates that use it.
+To add a new design, write a `render(ctx) -> str` module in `app/modules/signatures/renderers/` and register it in
+`app/modules/signatures/renderers/__init__.py::LAYOUTS`. Admins can then create templates that use it.
 
 ## Banner behaviour
 
@@ -358,7 +378,7 @@ Employees can install their signature into Outlook with one download. No HTML co
 3. Restart Outlook. The signature is set as the default for new emails, replies and forwards.
 
 How it works:
-- Everyone downloads the **same** program (`backend/app/installer/CasterlySignatureSetup.exe`); only the file
+- Everyone downloads the **same** program (`backend/app/modules/outlook/services/installer/CasterlySignatureSetup.exe`); only the file
   name differs: `Casterly-Signature-Setup_<server-url>.<employee-id>.<key>.exe`. The key is an HMAC of the
   employee id with `SECRET_KEY`, checked by the public `GET /api/installer/signature` endpoint. Keeping the
   program byte-identical means it can be code-signed once.

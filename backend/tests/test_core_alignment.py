@@ -10,13 +10,14 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from app.api import auth as auth_api
+from app.modules.identity.routes import auth as auth_api
 from app.core.config import get_settings
 from app.database.models import Employee, User, UserRole
-from app.services import core_sso, nexus_sync
-from app.services.core_sso import CoreIdentity, CoreSsoError
+from app.modules.identity.services import core_sso
+from app.modules.integrations.services import core_sync
+from app.modules.identity.services.core_sso import CoreIdentity, CoreSsoError
 from tests.conftest import ADMIN_PASSWORD, make_employee
-from tests.test_nexus_sync import nexus_employee
+from tests.test_core_sync import nexus_employee
 
 VERIFIER = "v" * 43
 
@@ -143,11 +144,11 @@ def test_service_account_sync():
             return httpx.Response(200, json={"data": nexus_employee(7, "asha@casterly.com")})
         return httpx.Response(404)
 
-    c = nexus_sync.NexusAuthClient("http://core.test", client_id="cid", client_secret="sec",
+    c = core_sync.NexusAuthClient("http://core.test", client_id="cid", client_secret="sec",
                                    transport=httpx.MockTransport(handler))
     assert c.employee(7)["email"] == "asha@casterly.com"
     assert "/api/v1/auth/login" not in calls
-    with pytest.raises(nexus_sync.NexusAuthNotFound):
+    with pytest.raises(core_sync.NexusAuthNotFound):
         c.employee(8)
 
 
@@ -175,10 +176,10 @@ def test_core_webhook(client, db, engine, monkeypatch):
             return httpx.Response(200, json={"data": {"items": [{"id": 1, "name": "Casterly"}], "has_more": False}})
         return httpx.Response(404)
 
-    fake = nexus_sync.NexusAuthClient("http://core.test", client_id="cid", client_secret="sec",
+    fake = core_sync.NexusAuthClient("http://core.test", client_id="cid", client_secret="sec",
                                       transport=httpx.MockTransport(handler))
-    monkeypatch.setattr(nexus_sync, "_client_for_settings", lambda: fake)
-    from app.api import integrations
+    monkeypatch.setattr(core_sync, "_client_for_settings", lambda: fake)
+    from app.modules.integrations.routes import integrations
     monkeypatch.setattr(integrations, "SessionLocal", sessionmaker(bind=engine, expire_on_commit=False))
 
     body = json.dumps({"event_id": 1, "event_type": "employee.create", "resource_type": "employee",
@@ -208,7 +209,7 @@ def test_webhook_disabled_without_secret(client):
 
 
 def test_theme_from_core(client, monkeypatch):
-    from app.services import core_theme
+    from app.modules.platform.services import core_theme
     core_theme.clear_cache()
     assert client.get("/api/theme").json()["data"] == {"source": "built-in", "theme": None}  # Core not set up
 

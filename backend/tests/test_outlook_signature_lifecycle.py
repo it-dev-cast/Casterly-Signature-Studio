@@ -25,7 +25,7 @@ def test_addin_never_disables_the_users_outlook_signature(client):
 
 
 def test_no_page_tells_users_to_choose_no_signature(client, template, john):
-    from app.api import setup
+    from app.modules.outlook.routes import setup
 
     page = client.get(f"/setup/{setup.setup_key(john.id)}").text.lower()
     assert "(no signature)" not in page
@@ -84,7 +84,7 @@ def test_status_is_admin_only(client, john_headers, john):
 
 
 def test_status_shows_classic_installer_runs(client, admin_headers, template, john):
-    from app import installer
+    from app.modules.outlook.services import installer
 
     client.get(f"/api/installer/signature?e={john.id}&s={installer.employee_key_signature(john.id)}")
     data = client.get(f"/api/signatures/{john.id}/outlook-status", headers=admin_headers).json()["data"]
@@ -102,7 +102,7 @@ def test_replace_setting_defaults_on_round_trips_and_is_audited(client, admin_he
 
 
 def test_setup_page_describes_replace_mode_accurately(client, admin_headers, template, john):
-    from app.api import setup
+    from app.modules.outlook.routes import setup
 
     client.put("/api/settings", json={**SETTINGS, "addin_replace_outlook_signature": True}, headers=admin_headers)
     page = client.get(f"/setup/{setup.setup_key(john.id)}").text

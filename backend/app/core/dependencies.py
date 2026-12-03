@@ -11,7 +11,7 @@ from app.core.errors import AppError
 from app.core.security import decode_access_token
 from app.database.database import get_db
 from app.database.models import User, UserRole
-from app.services import auth_service
+from app.modules.identity.services import auth_service
 
 _bearer = HTTPBearer(auto_error=False)
 

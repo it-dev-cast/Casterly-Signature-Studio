@@ -26,11 +26,11 @@ beforeEach(() => {
 })
 
 describe('Company branding', () => {
-  it('shows the company logo and name on the sign-in page', async () => {
+  it('shows the Signature Studio logo and the company name on the sign-in page', async () => {
     renderApp('/login')
-    const logo = await screen.findByRole('img', { name: 'Casterly Private Limited logo' })
-    expect(logo).toHaveAttribute('src', LOGO)
-    expect(screen.getByText('Casterly Private Limited')).toBeInTheDocument()
+    const logo = await screen.findByRole('img', { name: 'Signature Studio logo' })
+    expect(logo.getAttribute('src')).toMatch(/signature-studio-logo\.png$/)
+    expect(await screen.findByText('Casterly Private Limited')).toBeInTheDocument()
   })
 
   it('shows the company name in the app sidebar', async () => {
@@ -42,6 +42,7 @@ describe('Company branding', () => {
     })
     renderApp('/admin/overview', { token: 'tok' })
     expect((await screen.findAllByText('Casterly Private Limited')).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Signature Studio').length).toBeGreaterThan(0)
   })
 })
 

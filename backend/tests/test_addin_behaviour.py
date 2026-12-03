@@ -141,7 +141,7 @@ def test_a_default_the_user_chose_stays_selected_across_emails(client, template,
 
 
 def test_setup_page_uses_the_casterly_signature_name_for_both_defaults(client, template, rajatha):
-    from app.api import setup
+    from app.modules.outlook.routes import setup
 
     page = client.get(f"/setup/{setup.setup_key(rajatha.id)}").text
     assert "name it <b>Casterly signature</b>" in page

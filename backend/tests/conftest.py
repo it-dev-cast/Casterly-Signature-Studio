@@ -58,6 +58,15 @@ def reset_database(eng) -> None:
         conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
 
 
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    """Each test starts with empty rate-limit counters (tests log in many times a minute)."""
+    from app.core import rate_limit
+
+    rate_limit.reset()
+    yield
+
+
 @pytest.fixture
 def engine():
     eng = create_engine(TEST_DATABASE_URL)

@@ -6,7 +6,7 @@ import re
 import pytest
 from PIL import Image
 
-from app import installer
+from app.modules.outlook.services import installer
 from tests.conftest import create_banner, legacy_banner, publish
 
 
