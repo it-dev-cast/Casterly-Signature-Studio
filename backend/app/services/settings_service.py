@@ -31,7 +31,7 @@ def update_app_settings(db: Session, data: SettingsUpdate, actor: User) -> AppSe
                  else " (Outlook add-in now keeps employees' own default signatures)")
     audit_service.record(
         db, AuditAction.SETTINGS_UPDATED, user_id=actor.id, entity_type="settings",
-        entity_id=SETTINGS_ID, description="Updated company settings" + note,
+        entity_id=SETTINGS_ID, description="Updated company settings" + note, obj=row,
     )
     db.commit()
     db.refresh(row)

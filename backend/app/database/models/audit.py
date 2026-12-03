@@ -19,6 +19,8 @@ class AuditLog(Base):
     entity_type: Mapped[str | None] = mapped_column(String(40), index=True)
     entity_id: Mapped[str | None] = mapped_column(String(64))
     description: Mapped[str | None] = mapped_column(Text)
+    # Before / after values of the changed fields, JSON {"field": [old, new]} (Phase B).
+    changes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utcnow, nullable=False, index=True
     )

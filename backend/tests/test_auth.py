@@ -24,7 +24,9 @@ def test_password_is_hashed(db, admin):
 def test_login_wrong_password(client, admin):
     r = client.post("/api/auth/login", json={"email": admin.email, "password": "wrong"})
     assert r.status_code == 401
-    assert r.json() == {"success": False, "error": {"code": "INVALID_CREDENTIALS", "message": "Invalid email or password."}}
+    body = r.json()
+    assert body["error"].pop("trace_id") == r.headers["X-Request-ID"]  # every error carries its trace ID
+    assert body == {"success": False, "error": {"code": "INVALID_CREDENTIALS", "message": "Invalid email or password."}}
 
 
 def test_login_unknown_user_same_error(client):

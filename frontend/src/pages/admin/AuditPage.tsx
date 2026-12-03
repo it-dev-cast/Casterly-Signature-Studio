@@ -28,6 +28,11 @@ function toneFor(action: string): Tone {
 
 const PAGE_SIZE = 25
 
+function show(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—'
+  return String(value)
+}
+
 export function AuditPage() {
   const [action, setAction] = useState('')
   const [search, setSearch] = useState('')
@@ -89,7 +94,18 @@ export function AuditPage() {
                       <td className={`${table.td} whitespace-nowrap`}>
                         <Badge tone={toneFor(log.action)}>{titleCase(log.action)}</Badge>
                       </td>
-                      <td className={`${table.td} min-w-64`}>{log.description ?? '—'}</td>
+                      <td className={`${table.td} min-w-64`}>
+                        {log.description ?? '—'}
+                        {log.changes && Object.keys(log.changes).length > 0 && (
+                          <ul className="mt-1 space-y-0.5 text-xs text-slate-500" aria-label="Changed fields">
+                            {Object.entries(log.changes).map(([field, [before, after]]) => (
+                              <li key={field}>
+                                <span className="font-medium text-slate-600">{field.replace(/_/g, ' ')}</span>: {show(before)} → {show(after)}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </td>
                       <td className={`${table.td} hidden md:table-cell`}>{log.user_email ?? 'System'}</td>
                       <td className={`${table.td} hidden whitespace-nowrap text-slate-500 lg:table-cell`}>
                         {log.entity_type ? `${log.entity_type} #${log.entity_id}` : '—'}

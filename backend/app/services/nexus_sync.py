@@ -290,6 +290,7 @@ def _audit(db: Session, action: AuditAction, employee: Employee, text: str) -> N
     audit_service.record(
         db, action, user_id=None, entity_type="employee", entity_id=employee.id,
         description=f"{text} {employee.full_name} ({employee.employee_code}) from Nexus Core",
+        obj=employee if action != AuditAction.EMPLOYEE_CREATED else None,
     )
 
 

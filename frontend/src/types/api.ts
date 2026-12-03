@@ -181,6 +181,8 @@ export interface AuditLog {
   entity_type: string | null
   entity_id: string | null
   description: string | null
+  /** Changed fields: [before, after]. */
+  changes?: Record<string, [unknown, unknown]> | null
   created_at: string
 }
 

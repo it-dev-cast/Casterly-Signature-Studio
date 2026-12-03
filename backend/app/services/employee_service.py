@@ -161,7 +161,7 @@ def update_employee(db: Session, employee_id: int, data: EmployeeUpdate, actor: 
     _sync_login(db, employee, data.password)
     audit_service.record(
         db, AuditAction.EMPLOYEE_UPDATED, user_id=actor.id, entity_type="employee",
-        entity_id=employee.id, description=f"Updated employee {employee.full_name}",
+        entity_id=employee.id, description=f"Updated employee {employee.full_name}", obj=employee,
     )
     if was_active != employee.is_active:
         _record_status(db, employee, actor)

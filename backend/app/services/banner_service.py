@@ -173,7 +173,7 @@ def update_banner(db: Session, banner_id: int, data: BannerUpdate, actor: User) 
         setattr(banner, name, value)
     audit_service.record(
         db, AuditAction.BANNER_UPDATED, user_id=actor.id, entity_type="banner",
-        entity_id=banner.id, description=f"Updated banner '{banner.name}'",
+        entity_id=banner.id, description=f"Updated banner '{banner.name}'", obj=banner,
     )
     db.commit()
     db.refresh(banner)

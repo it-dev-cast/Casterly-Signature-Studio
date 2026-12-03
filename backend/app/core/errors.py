@@ -6,6 +6,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.observability import current_request_id
+
 logger = logging.getLogger("signature_studio")
 
 
@@ -31,7 +33,7 @@ def bad_request(code: str, message: str) -> AppError:
 
 
 def _error(status: int, code: str, message: str, details: list | None = None) -> JSONResponse:
-    body: dict = {"success": False, "error": {"code": code, "message": message}}
+    body: dict = {"success": False, "error": {"code": code, "message": message, "trace_id": current_request_id()}}
     if details:
         body["error"]["details"] = details
     return JSONResponse(status_code=status, content=body)

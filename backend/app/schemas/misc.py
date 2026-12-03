@@ -41,6 +41,7 @@ class AuditLogRead(ORMModel):
     entity_type: str | None
     entity_id: str | None
     description: str | None
+    changes: dict[str, list] | None = None
     created_at: datetime
 
 

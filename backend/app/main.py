@@ -1,4 +1,6 @@
 import logging
+import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 from contextlib import asynccontextmanager
@@ -14,12 +16,20 @@ from app.api import (
     templates, uploads,
 )
 from app.core.config import get_settings
+from app.core import observability, rate_limit
 from app.core.errors import register_exception_handlers
+from app.core.observability import setup_logging
+from sqlalchemy import text
+
 from app.database.database import SessionLocal
 from app.services import nexus_sync
 from app.utils.static_files import RevalidatingStaticFiles
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+setup_logging()
+APP_VERSION = "1.1.0"
+# Build stamp: set at build time (Docker ARG / Coolify SOURCE_COMMIT); start time otherwise.
+BUILD_COMMIT = os.environ.get("SOURCE_COMMIT") or os.environ.get("GIT_COMMIT") or None
+BUILD_TIME = os.environ.get("BUILD_TIMESTAMP") or datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def create_app() -> FastAPI:
@@ -53,8 +63,12 @@ def create_app() -> FastAPI:
         expose_headers=["Content-Disposition", "X-Casterly-Signature-Mode"],
     )
     register_exception_handlers(app)
+    rate_limit.install(app)
+    observability.install(app)  # outermost: every reply (429s included) carries X-Request-ID
 
-    api = APIRouter(prefix="/api")
+    # One set of routes under /api (used by the screens and installed Outlook add-ins) and the same
+    # routes under /api/v1 (versioned path, Nexus standard). /api/v1 is left out of the API docs.
+    api = APIRouter()
     for module in (auth, employees, banners, installer, signatures, templates, overview, audit, settings, uploads,
                    integrations):
         api.include_router(module.router)
@@ -67,9 +81,25 @@ def create_app() -> FastAPI:
 
     @api.get("/health", tags=["health"])
     def health():
-        return {"success": True, "data": {"status": "ok"}}
+        """Liveness: the process answers. Version and build stamp included."""
+        return {"success": True, "data": {"status": "ok", "version": APP_VERSION,
+                                          "build_commit": BUILD_COMMIT, "build_time": BUILD_TIME}}
 
-    app.include_router(api)
+    @api.get("/readiness", tags=["health"])
+    def readiness():
+        """Readiness: the database answers."""
+        try:
+            with SessionLocal() as db:
+                db.execute(text("SELECT 1"))
+        except Exception:  # noqa: BLE001 -- any DB failure means not ready
+            from fastapi.responses import JSONResponse
+            return JSONResponse(status_code=503, content={"success": False, "error": {
+                "code": "NOT_READY", "message": "Database not reachable.",
+                "trace_id": observability.current_request_id()}})
+        return {"success": True, "data": {"status": "ready", "database": "ok"}}
+
+    app.include_router(api, prefix="/api")
+    app.include_router(api, prefix="/api/v1", include_in_schema=False)
     app.include_router(live_banner.router)  # public /banner/current(.png)
     app.include_router(outlook_addin.router)  # public Outlook add-in files + signature
     app.include_router(setup.public_router)  # public /setup/<key> page for employees

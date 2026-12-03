@@ -58,7 +58,7 @@ def update_template(db: Session, template_id: int, data: TemplateUpdate, actor: 
         setattr(template, name, value)
     audit_service.record(
         db, AuditAction.TEMPLATE_UPDATED, user_id=actor.id, entity_type="template",
-        entity_id=template.id, description=f"Updated template '{template.name}'",
+        entity_id=template.id, description=f"Updated template '{template.name}'", obj=template,
     )
     db.commit()
     db.refresh(template)
