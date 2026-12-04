@@ -63,7 +63,7 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
-        expose_headers=["Content-Disposition", "X-Casterly-Signature-Mode"],
+        expose_headers=["Content-Disposition", "X-Casterly-Signature-Mode", "X-Casterly-Disable-Client-Signature"],
     )
     register_exception_handlers(app)
     rate_limit.install(app)

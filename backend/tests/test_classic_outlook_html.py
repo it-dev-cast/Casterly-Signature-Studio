@@ -223,7 +223,7 @@ def test_addin_signature_has_square_photo_and_sized_banner(client, db, admin_hea
     image = _write_upload("banners/wide.png", _png((960, 240)))
     publish(client, admin_headers, create_banner(client, admin_headers, "Wide", image_url=image)["id"])
     html = client.get("/api/outlook/signature?email=rae@company.com").text
-    assert re.search(r'banner/current\.png\?v=[^"]+" alt="[^"]*" title="[^"]*" width="480" height="120"', html)
+    assert re.search(r'banner/current\.jpg\?v=[^"]+" alt="[^"]*" title="[^"]*" width="480" height="120"', html)
 
 
 def test_saved_signatures_have_no_fixed_banner_height(client, db, admin_headers, template, john):

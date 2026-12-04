@@ -4,6 +4,7 @@ import { homePathFor, useAuth } from '../hooks/useAuth'
 import { AppShell } from '../layouts/AppShell'
 import { AuditPage } from '../pages/admin/AuditPage'
 import { BannersPage } from '../pages/admin/BannersPage'
+import { CoveragePage } from '../pages/admin/CoveragePage'
 import { EmployeeDetailPage } from '../pages/admin/EmployeeDetailPage'
 import { EmployeesPage } from '../pages/admin/EmployeesPage'
 import { OverviewPage } from '../pages/admin/OverviewPage'
@@ -45,6 +46,7 @@ export function AppRoutes() {
         <Route path="banners" element={<BannersPage />} />
         <Route path="signatures" element={<SignaturesPage />} />
         <Route path="templates" element={<TemplatesPage />} />
+        <Route path="coverage" element={<CoveragePage />} />
         <Route path="audit" element={<AuditPage />} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>

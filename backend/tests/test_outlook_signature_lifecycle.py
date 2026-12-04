@@ -14,10 +14,12 @@ def _report(client, email="john@company.com", **params):
 
 
 # ------------------------------------------------------ the root cause --
-def test_addin_never_disables_the_users_outlook_signature(client):
+def test_addin_disables_the_users_outlook_signature_only_when_the_admin_turned_it_on(client):
     js = client.get("/outlook-addin/launchevent.js").text
-    # disableClientSignatureAsync switches Outlook's default to "no signature" (Microsoft docs).
-    assert "disableClientSignatureAsync(" not in js
+    # disableClientSignatureAsync switches Outlook's default to "no signature" (Microsoft docs):
+    # only used when the server says so (Settings), and only when the user's own one is on.
+    assert "!sig.disableClient || outlookDefault !== true" in js
+    assert client.get("/api/settings").status_code in (401, 403)  # the switch itself is admin-only
     # It checks the user's own setting instead, and respects it unless the admin chose "replace".
     assert "isClientSignatureEnabledAsync" in js
     assert 'outlookDefault === true && sig.mode !== "replace"' in js

@@ -166,6 +166,29 @@ def _file_size(path: Path, mtime_ns: int) -> tuple[int, int] | None:
         return None
 
 
+def image_is_opaque(ref: str | None) -> bool:
+    """True for a stored '/uploads/...' image without transparency (it can be sent as a JPEG).
+
+    False if it has transparency, is hosted elsewhere or can't be read. Cached per file version.
+    """
+    local = get_storage().local_file(ref) if ref else None
+    if local is None:
+        return False
+    return _file_opaque(str(local), local.stat().st_mtime_ns)
+
+
+@lru_cache(maxsize=64)
+def _file_opaque(path: str, mtime_ns: int) -> bool:
+    try:
+        with Image.open(path) as img:
+            if img.mode in ("RGBA", "LA", "PA") or (img.mode == "P" and "transparency" in img.info):
+                alpha = img.convert("RGBA").getchannel("A")
+                return alpha.getextrema()[0] == 255
+            return True
+    except (OSError, ValueError):
+        return False
+
+
 def image_size(ref: str | None) -> tuple[int, int] | None:
     """(width, height) of a stored '/uploads/...' image; None if hosted elsewhere or unreadable.
 

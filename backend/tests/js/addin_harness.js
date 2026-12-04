@@ -1,7 +1,9 @@
 // Runs the real Outlook add-in script (launchevent.js) against a stand-in Office.js, so its
 // behaviour can be tested without Outlook. Input (JSON on stdin):
 //   { script, user: {email, name}, outlookDefault: true|false|null,
-//     signatures: { "<email>": {status, html, mode} }, composes: ["auto"|"button", ...],
+//     signatures: { "<email>": {status, html, mode, disable} }, composes: ["auto"|"button", ...],
+//     storage: optional { key: value } already on the device (localStorage; kept across composes),
+//     offline: optional true - Signature Studio can't be reached (fetch fails),
 //     mobile: optional { platform: "Android"|"iOS", clientSignatureCheck: "missing"|"throws" } }
 //   With `mobile`, the compose window behaves like Outlook on iOS/Android: the phone's own
 //   signature is already in the body and isClientSignatureEnabledAsync isn't supported.
@@ -12,6 +14,7 @@ let input = "";
 process.stdin.on("data", (d) => (input += d));
 process.stdin.on("end", async () => {
   const cfg = JSON.parse(input);
+  cfg.store = Object.assign({}, cfg.storage || {});  // this device's localStorage, shared by composes
   const results = [];
   for (const kind of cfg.composes) results.push(await compose(cfg, kind));
   process.stdout.write(JSON.stringify(results));
@@ -29,12 +32,14 @@ function compose(cfg, kind) {
       notifications: [],
       reports: [],
       fetches: [],
+      inserts: [],  // every signature put into this email, in order
     };
     const handlers = {};
     const item = {
       body: {
         setSignatureAsync(html, opts, cb) {
           state.signature = html; // documented: replaces an existing signature
+          state.inserts.push(html);
           cb({ status: "succeeded" });
         },
       },
@@ -63,6 +68,7 @@ function compose(cfg, kind) {
     };
     const fetch = async (url) => {
       state.fetches.push(url);
+      if (cfg.offline && url.includes("/api/outlook/signature")) throw new TypeError("Failed to fetch");
       if (url.includes("/api/outlook/report")) {
         state.reports.push(Object.fromEntries(new URL(url).searchParams));
         return { ok: true, status: 204, text: async () => "", headers: { get: () => null } };
@@ -73,12 +79,17 @@ function compose(cfg, kind) {
         ok: sig.status === 200,
         status: sig.status,
         text: async () => sig.html,
-        headers: { get: (h) => (h.toLowerCase() === "x-casterly-signature-mode" ? sig.mode : null) },
+        headers: { get: (h) => ({ "x-casterly-signature-mode": sig.mode,
+                                  "x-casterly-disable-client-signature": sig.disable })[h.toLowerCase()] || null },
       };
     };
-    const context = vm.createContext({ Office, fetch, console: { log() {} }, setTimeout, String, Error, URL });
+    const localStorage = {
+      getItem: (k) => (k in cfg.store ? cfg.store[k] : null),
+      setItem: (k, v) => { cfg.store[k] = String(v); },
+    };
+    const context = vm.createContext({ Office, fetch, localStorage, console: { log() {} }, setTimeout, String, Error, URL });
     vm.runInContext(cfg.script, context);
     const name = kind === "button" ? "insertCasterlySignature" : "onNewMessageComposeHandler";
-    handlers[name]({ completed: () => resolve(state) });
+    handlers[name]({ completed: () => setTimeout(() => resolve(Object.assign(state, { storage: Object.assign({}, cfg.store) })), 50) });
   });
 }

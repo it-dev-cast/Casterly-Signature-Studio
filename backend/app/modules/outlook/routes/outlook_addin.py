@@ -80,6 +80,7 @@ def warn_if_unusable_public_url() -> None:
 
 # ------------------------------------------------------------------ signature --
 MODE_HEADER = "X-Casterly-Signature-Mode"  # "keep" | "replace" (see AppSettings.addin_replace_outlook_signature)
+DISABLE_HEADER = "X-Casterly-Disable-Client-Signature"  # "true" | "false" (AppSettings.addin_disable_outlook_signature)
 
 
 def _find_employee(db: Session, email: str) -> Employee | None:
@@ -96,8 +97,10 @@ def outlook_signature(email: str = Query(..., min_length=3, max_length=255), db:
     # cache can't keep showing the old one.
     result = signature_service.generate_employee_signature(db, employee.id, live_banner=True,
                                                            versioned_banner=True)
-    mode = "replace" if settings_service.get_app_settings(db).addin_replace_outlook_signature else "keep"
-    return HTMLResponse(result.html, headers={"Cache-Control": "no-store", MODE_HEADER: mode})
+    app_settings = settings_service.get_app_settings(db)
+    mode = "replace" if app_settings.addin_replace_outlook_signature else "keep"
+    disable = "true" if app_settings.addin_disable_outlook_signature else "false"
+    return HTMLResponse(result.html, headers={"Cache-Control": "no-store", MODE_HEADER: mode, DISABLE_HEADER: disable})
 
 
 REPORT_STATUSES = {"inserted", "kept_outlook_default", "error"}
@@ -278,11 +281,16 @@ LAUNCH_EVENT_JS = """// Casterly Signatures - adds the up-to-date signature to e
 // Runs automatically when a new email / reply / forward opens, and from the
 // "Insert Casterly signature" button in the compose window.
 //
-// It NEVER changes the user's Outlook signature settings: it does not call
-// disableClientSignatureAsync (which switches Outlook's default to "no signature").
+// Fast path: the last signature is kept on this device and inserted at once; the latest one is
+// fetched at the same time and, if anything changed, replaces it straight away. So a change in
+// Signature Studio is never missed, and nobody waits for the network.
 // setSignatureAsync replaces any signature already in the email, so there is no duplicate.
+// The user's own Outlook signature is switched off only when an admin turned that on in
+// Signature Studio (X-Casterly-Disable-Client-Signature), never otherwise.
 var SIGNATURE_API = "__BASE__/api/outlook/signature";
 var REPORT_API = "__BASE__/api/outlook/report";
+var FETCH_TIMEOUT_MS = 8000;
+var REPORT_WAIT_MS = 1500;
 
 // The signed-in Outlook user: their email picks the employee (Microsoft user -> employee ->
 // signature); their display name (e.g. "Rajatha") is shown in messages and reported.
@@ -296,7 +304,38 @@ function describe(error) {
   return String((error.name ? error.name + ": " : "") + (error.message || error)).substring(0, 400);
 }
 
-function report(source, status, outlookDefault, error, then) {
+// ---- storage on this device (OfficeRuntime.storage where available, else localStorage) ----
+function storeGet(key) {
+  try {
+    if (typeof OfficeRuntime !== "undefined" && OfficeRuntime.storage) {
+      return OfficeRuntime.storage.getItem(key).then(function (v) { return v ? JSON.parse(v) : null; },
+                                                     function () { return null; });
+    }
+  } catch (e) {}
+  try {
+    var v = localStorage.getItem(key);
+    return Promise.resolve(v ? JSON.parse(v) : null);
+  } catch (e) {
+    return Promise.resolve(null);
+  }
+}
+
+function storeSet(key, value) {
+  var text = JSON.stringify(value);
+  try {
+    if (typeof OfficeRuntime !== "undefined" && OfficeRuntime.storage) {
+      return OfficeRuntime.storage.setItem(key, text).then(function () {}, function () {});
+    }
+  } catch (e) {}
+  try { localStorage.setItem(key, text); } catch (e) {}
+  return Promise.resolve();
+}
+
+function signatureKey() { return "casterly.signature." + currentUser().email.toLowerCase(); }
+function reportKey() { return "casterly.report." + currentUser().email.toLowerCase(); }
+
+// ---- report what happened (used for the Coverage screen) ----
+function sendReport(source, status, outlookDefault, error) {
   var host = "";
   try { host = Office.context.diagnostics.platform + " " + Office.context.diagnostics.version; } catch (e) {}
   var user = currentUser();
@@ -304,48 +343,82 @@ function report(source, status, outlookDefault, error, then) {
     "&source=" + source + "&status=" + status + "&host=" + encodeURIComponent(host) +
     "&outlook_default=" + (outlookDefault === null ? "" : String(outlookDefault)) +
     "&detail=" + encodeURIComponent(describe(error));
+  return fetch(REPORT_API + "?" + params, { cache: "no-store" }).then(function () {}, function () {});
+}
+
+function today() { return new Date().toISOString().substring(0, 10); }
+
+// Reports once a day per device, and whenever the outcome changes or something fails, so the
+// Coverage screen stays current without slowing down every email. `then` runs when done or
+// after REPORT_WAIT_MS, whichever comes first (Outlook waits for the add-in until `then`).
+function report(source, status, outlookDefault, error, then) {
   var finished = false;
   var finish = function () { if (!finished) { finished = true; then(); } };
-  setTimeout(finish, 3000);  // never hold Outlook up for the report
-  fetch(REPORT_API + "?" + params, { cache: "no-store" }).then(finish, finish);
+  storeGet(reportKey()).then(function (last) {
+    var mark = { day: today(), status: status, outlookDefault: outlookDefault };
+    var needed = source !== "auto" || status === "error" || !last || last.day !== mark.day ||
+      last.status !== mark.status || last.outlookDefault !== mark.outlookDefault;
+    if (!needed) return finish();
+    setTimeout(finish, REPORT_WAIT_MS);  // never hold Outlook up for the report
+    sendReport(source, status, outlookDefault, error).then(function () {
+      return status === "error" ? null : storeSet(reportKey(), mark);
+    }).then(finish, finish);
+  }, finish);
 }
 
 // Is the user's own Outlook default signature switched on? true / false / null (unknown).
 // Outlook on iOS/Android doesn't support this check: there it is unknown, so the Casterly
 // signature replaces the phone's own one.
-function outlookDefaultEnabled(callback) {
-  var item = Office.context.mailbox.item;
-  if (!item.isClientSignatureEnabledAsync) return callback(null);
-  var answered = false;
-  var answer = function (value) { if (!answered) { answered = true; callback(value); } };
-  try {
-    item.isClientSignatureEnabledAsync(function (r) {
-      answer(r.status === "succeeded" ? r.value === true : null);
-    });
-  } catch (e) {
-    answer(null);  // listed but not supported on this client
-  }
-}
-
-// Always fetched fresh (no cache), so the latest details, banner and logo are used.
-function fetchSignature() {
-  var email = currentUser().email;
-  return fetch(SIGNATURE_API + "?email=" + encodeURIComponent(email), { cache: "no-store" }).then(function (response) {
-    if (!response.ok) throw new Error("No Casterly signature for " + email + " (HTTP " + response.status + ")");
-    var mode = response.headers.get("X-Casterly-Signature-Mode") || "replace";
-    return response.text().then(function (html) { return { html: html, mode: mode }; });
+function outlookDefaultEnabled() {
+  return new Promise(function (resolve) {
+    var item = Office.context.mailbox.item;
+    if (!item.isClientSignatureEnabledAsync) return resolve(null);
+    try {
+      item.isClientSignatureEnabledAsync(function (r) {
+        resolve(r.status === "succeeded" ? r.value === true : null);
+      });
+    } catch (e) {
+      resolve(null);  // listed but not supported on this client
+    }
   });
 }
 
-function putSignature(html, done) {
-  var body = Office.context.mailbox.item.body;
-  var after = function (r) { done(r.status === "succeeded" ? null : r.error); };
-  if (body.setSignatureAsync) {
-    // Replaces a signature already in this email (e.g. Outlook's own) - no duplicates.
-    body.setSignatureAsync(html, { coercionType: Office.CoercionType.Html }, after);
-  } else {
-    body.setSelectedDataAsync(html, { coercionType: Office.CoercionType.Html }, after);  // older clients
-  }
+// The latest signature from Signature Studio (never from a cache).
+function fetchSignature() {
+  var email = currentUser().email;
+  var request = fetch(SIGNATURE_API + "?email=" + encodeURIComponent(email), { cache: "no-store" }).then(function (response) {
+    if (!response.ok) throw new Error("No Casterly signature for " + email + " (HTTP " + response.status + ")");
+    var mode = response.headers.get("X-Casterly-Signature-Mode") || "replace";
+    var disable = response.headers.get("X-Casterly-Disable-Client-Signature") === "true";
+    return response.text().then(function (html) { return { html: html, mode: mode, disableClient: disable }; });
+  });
+  var timeout = new Promise(function (resolve, reject) {
+    setTimeout(function () { reject(new Error("Signature Studio did not answer in time")); }, FETCH_TIMEOUT_MS);
+  });
+  return Promise.race([request, timeout]);
+}
+
+function putSignature(html) {
+  return new Promise(function (resolve) {
+    var body = Office.context.mailbox.item.body;
+    var after = function (r) { resolve(r.status === "succeeded" ? null : r.error || new Error("Outlook did not accept the signature")); };
+    if (body.setSignatureAsync) {
+      // Replaces a signature already in this email (e.g. Outlook's own) - no duplicates.
+      body.setSignatureAsync(html, { coercionType: Office.CoercionType.Html }, after);
+    } else {
+      body.setSelectedDataAsync(html, { coercionType: Office.CoercionType.Html }, after);  // older clients
+    }
+  });
+}
+
+// Only when an admin switched it on: turn off the user's own Outlook default signature so it
+// stops appearing before the Casterly one. Best-effort; not every Outlook supports it.
+function disableOwnSignature(sig, outlookDefault) {
+  var item = Office.context.mailbox.item;
+  if (!sig.disableClient || outlookDefault !== true || !item.disableClientSignatureAsync) return Promise.resolve();
+  return new Promise(function (resolve) {
+    try { item.disableClientSignatureAsync(function () { resolve(); }); } catch (e) { resolve(); }
+  });
 }
 
 function notify(message) {
@@ -357,31 +430,55 @@ function notify(message) {
   } catch (e) { /* notifications are best-effort */ }
 }
 
+// Should the Casterly signature go in? Not when the user kept their own default ("keep" mode).
+function wanted(sig, outlookDefault) {
+  return !(outlookDefault === true && sig.mode !== "replace");
+}
+
 // Automatic: new email, reply or forward.
 function onNewMessageComposeHandler(event) {
-  outlookDefaultEnabled(function (outlookDefault) {
-    fetchSignature().then(function (sig) {
-      if (outlookDefault === true && sig.mode !== "replace") {
-        // The user chose their own default signature in Outlook: respect it.
-        report("auto", "kept_outlook_default", outlookDefault, null, function () { event.completed(); });
-        return;
-      }
-      putSignature(sig.html, function (error) {
-        if (error) console.log("Casterly Signatures: " + describe(error));
-        report("auto", error ? "error" : "inserted", outlookDefault, error, function () { event.completed(); });
+  var fresh = fetchSignature();  // starts now, in parallel with the local checks
+  fresh.catch(function () {});
+  var inserted = null;
+  Promise.all([outlookDefaultEnabled(), storeGet(signatureKey())]).then(function (local) {
+    var outlookDefault = local[0];
+    var cached = local[1];
+    var first = cached && wanted(cached, outlookDefault)
+      ? putSignature(cached.html).then(function (error) { if (!error) inserted = cached.html; })
+      : Promise.resolve();
+    return first.then(function () {
+      return fresh.then(function (sig) {
+        storeSet(signatureKey(), sig);
+        if (!wanted(sig, outlookDefault)) {
+          // The user chose their own default signature in Outlook: respect it.
+          report("auto", "kept_outlook_default", outlookDefault, null, function () { event.completed(); });
+          return;
+        }
+        var update = sig.html === inserted ? Promise.resolve(null) : putSignature(sig.html);
+        return update.then(function (error) {
+          if (error) console.log("Casterly Signatures: " + describe(error));
+          return disableOwnSignature(sig, outlookDefault).then(function () {
+            report("auto", error ? "error" : "inserted", outlookDefault, error, function () { event.completed(); });
+          });
+        });
+      }, function (error) {
+        // Offline or server not reachable: the signature from this device (if any) stays in.
+        console.log("Casterly Signatures: " + describe(error));
+        report("auto", inserted ? "inserted" : "error", outlookDefault, error, function () { event.completed(); });
       });
-    }).catch(function (error) {
-      console.log("Casterly Signatures: " + describe(error));
-      report("auto", "error", outlookDefault, error, function () { event.completed(); });
     });
+  }).catch(function (error) {
+    console.log("Casterly Signatures: " + describe(error));
+    event.completed();
   });
 }
 
-// Manual: the compose-window button - always inserts the Casterly signature.
+// Manual: the compose-window button - always inserts the latest Casterly signature.
 function insertCasterlySignature(event) {
-  outlookDefaultEnabled(function (outlookDefault) {
+  outlookDefaultEnabled().then(function (outlookDefault) {
     fetchSignature().then(function (sig) {
-      putSignature(sig.html, function (error) {
+      storeSet(signatureKey(), sig);
+      putSignature(sig.html).then(function (error) {
         notify(error ? "Casterly signature could not be added: " + describe(error) : "Casterly signature added for " + currentUser().name + ".");
         report("button", error ? "error" : "inserted", outlookDefault, error, function () { event.completed(); });
       });
@@ -459,4 +556,77 @@ def outlook_status(employee_id: int, db: Session = Depends(get_db), _: User = De
         "replace_outlook_signature": settings_service.get_app_settings(db).addin_replace_outlook_signature,
         # Office.js has no API to create saved signatures or change Outlook's default signature.
         "addin_can_set_default": False,
+    }}
+
+
+# ------------------------------------------------------------------ coverage (admin) --
+STALE_AFTER_DAYS = 7
+PLATFORM_LABELS = {
+    "OfficeOnline": "Outlook on the web / new Outlook",
+    "PC": "Classic Outlook (Windows)",
+    "Mac": "Outlook for Mac",
+    "iOS": "Outlook for iPhone",
+    "Android": "Outlook for Android",
+    "Universal": "Outlook (Windows)",
+}
+
+
+def platform_label(host: str | None) -> str | None:
+    if not host:
+        return None
+    platform = host.split(" ", 1)[0]
+    return PLATFORM_LABELS.get(platform, platform)
+
+
+def coverage_status(row: OutlookAddinStatus | None, now) -> str:
+    """working | not_recent | kept_own | error | not_set_up - only from what the add-in reported."""
+    if row is None:
+        return "not_set_up"
+    if row.last_status == "error":
+        return "error"
+    if row.last_status == "kept_outlook_default":
+        return "kept_own"
+    last = row.last_inserted_at or row.last_seen_at
+    if last is None or (now - last).days >= STALE_AFTER_DAYS:
+        return "not_recent"
+    return "working"
+
+
+@admin_router.get("/outlook/coverage")
+def outlook_coverage(db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """Which active employees get the automatic signature, from the add-in's own reports."""
+    now = utcnow()
+    employees = db.scalars(select(Employee).where(Employee.is_active.is_(True)).order_by(Employee.first_name, Employee.last_name)).all()
+    rows = {r.employee_id: r for r in db.scalars(select(OutlookAddinStatus)).all()}
+    classic = dict(db.execute(
+        select(AuditLog.entity_id, func.max(AuditLog.created_at))
+        .where(AuditLog.action == AuditAction.SIGNATURE_INSTALLED.value)
+        .group_by(AuditLog.entity_id)
+    ).all())
+    items, counts = [], {"working": 0, "not_recent": 0, "kept_own": 0, "error": 0, "not_set_up": 0}
+    for employee in employees:
+        row = rows.get(employee.id)
+        status = coverage_status(row, now)
+        counts[status] += 1
+        items.append({
+            "employee_id": employee.id,
+            "full_name": employee.full_name,
+            "email": employee.email,
+            "designation": employee.designation,
+            "department": employee.department,
+            "status": status,
+            "outlook": platform_label(row.host if row else None),
+            "last_inserted_at": row.last_inserted_at if row else None,
+            "last_seen_at": row.last_seen_at if row else None,
+            "last_detail": row.last_detail if row else None,
+            "classic_installed_at": classic.get(str(employee.id)),
+        })
+    app_settings = settings_service.get_app_settings(db)
+    return {"success": True, "data": {
+        "items": items,
+        "counts": counts,
+        "total": len(items),
+        "stale_after_days": STALE_AFTER_DAYS,
+        "deployed_for_everyone": app_settings.addin_deployed_for_everyone,
+        "disable_outlook_signature": app_settings.addin_disable_outlook_signature,
     }}

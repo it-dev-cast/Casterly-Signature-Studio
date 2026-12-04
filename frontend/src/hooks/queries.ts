@@ -96,6 +96,8 @@ export const useAuditLogs = (params: AuditParams) =>
   useQuery({ queryKey: keys.audit(params), queryFn: () => auditApi.list(params), placeholderData: keepPreviousData })
 
 export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: settingsApi.get })
+export const useCoverage = () =>
+  useQuery({ queryKey: ['coverage'], queryFn: signaturesApi.coverage, refetchInterval: 60_000 })
 
 /** Public company name + logo (login page and app header). */
 export const useBranding = () =>

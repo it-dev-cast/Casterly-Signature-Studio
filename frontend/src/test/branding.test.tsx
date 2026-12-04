@@ -15,7 +15,7 @@ const settings: AppSettings = {
   company_website: null,
   legal_disclaimer: null,
   show_logo_in_signature: true,
-  addin_replace_outlook_signature: true,
+  addin_replace_outlook_signature: true, addin_disable_outlook_signature: false, addin_deployed_for_everyone: false,
   company_logo_url: LOGO,
   public_base_url: 'http://localhost:8000',
   updated_at: '2026-09-24T00:00:00Z',
@@ -73,7 +73,7 @@ describe('Settings: logo in signatures', () => {
       company_website: null,
       legal_disclaimer: null,
       show_logo_in_signature: false,
-      addin_replace_outlook_signature: true,
+      addin_replace_outlook_signature: true, addin_disable_outlook_signature: false, addin_deployed_for_everyone: false,
     })
     expect(await screen.findByText('Settings saved.')).toBeInTheDocument()
   })

@@ -20,6 +20,8 @@ function SettingsForm({ settings }: { settings: AppSettings }) {
   const [website, setWebsite] = useState(settings.company_website ?? '')
   const [showLogo, setShowLogo] = useState(settings.show_logo_in_signature)
   const [replaceOutlook, setReplaceOutlook] = useState(settings.addin_replace_outlook_signature)
+  const [deployed, setDeployed] = useState(settings.addin_deployed_for_everyone)
+  const [disableOwn, setDisableOwn] = useState(settings.addin_disable_outlook_signature)
   const [disclaimer, setDisclaimer] = useState(settings.legal_disclaimer ?? '')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
@@ -40,6 +42,8 @@ function SettingsForm({ settings }: { settings: AppSettings }) {
         legal_disclaimer: orNull(disclaimer),
         show_logo_in_signature: showLogo,
         addin_replace_outlook_signature: replaceOutlook,
+        addin_deployed_for_everyone: deployed,
+        addin_disable_outlook_signature: disableOwn,
       })
       toast.success('Settings saved.')
     } catch (err) {
@@ -84,6 +88,32 @@ function SettingsForm({ settings }: { settings: AppSettings }) {
           onChange={setReplaceOutlook}
         />
       </div>
+
+      <fieldset className="space-y-4 rounded-lg border border-slate-300 p-4">
+        <legend className="text-eyebrow px-1 text-slate-500">Company-wide rollout</legend>
+        <Toggle
+          label="Outlook add-in installed for everyone"
+          description={
+            deployed
+              ? 'On: a Microsoft 365 admin has installed the add-in for all employees. Setup emails and the setup page say the signature is automatic; the manual steps stay available as a fallback.'
+              : 'Turn on once a Microsoft 365 admin has installed the add-in for all employees (Integrated apps). Until then, setup emails list the install steps.'
+          }
+          checked={deployed}
+          onChange={setDeployed}
+        />
+        <Toggle
+          label="Switch off employees' own Outlook signatures"
+          description="On: when an employee's own Outlook default signature is on, the add-in switches it off, so only the Casterly signature appears (no flicker, no old signature sent)."
+          checked={disableOwn}
+          onChange={setDisableOwn}
+        />
+        {disableOwn && !deployed && (
+          <Alert tone="warning">
+            Turn this on only after the add-in is installed for everyone. Employees without the add-in would otherwise be left
+            with no signature in Outlook.
+          </Alert>
+        )}
+      </fieldset>
 
       <TextAreaField
         label="Legal disclaimer"

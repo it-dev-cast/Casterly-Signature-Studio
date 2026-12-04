@@ -418,6 +418,12 @@ recipients.
 
 ## Outlook add-in and signature settings
 
+**Company-wide rollout (Dec 2026).** A Microsoft 365 admin installs the add-in for everyone (Microsoft 365 admin center → Settings → Integrated apps → Upload custom apps → by URL `{PUBLIC_BASE_URL}/outlook-addin/manifest.xml`). Then, in Settings → Company-wide rollout:
+- **Outlook add-in installed for everyone**: setup emails and the setup page become a short "your signature is automatic" notice (manual steps kept as a fallback).
+- **Switch off employees' own Outlook signatures**: the add-in turns off an employee's own Outlook default signature so only the Casterly one appears. Turn on only after the add-in reaches everyone.
+- The add-in keeps the last signature on the device and inserts it at once, fetches the latest at the same time and replaces it if anything changed; it reports once a day (or on a change/error). The banner in add-in signatures uses `/banner/current.jpg?v=…` (signature-sized JPEG, cacheable for a day).
+- **Outlook Coverage** (admin menu) lists who gets the automatic signature, from the add-in's own reports.
+
 The add-in (**new Outlook / Outlook on the web / classic Outlook / Outlook on iOS and Android**) inserts a
 freshly generated signature into each new email, reply and forward. It **never changes the user's Outlook
 signature settings**.

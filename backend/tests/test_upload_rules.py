@@ -173,7 +173,7 @@ def test_960_by_240_banner_has_a_fixed_height_of_120_where_the_banner_is_known(c
     data = client.get(f"/api/signatures/{john.id}", headers=admin_headers).json()["data"]
     assert 'width="480" height="120"' in _img_tag(data["html"], "https://sig.test/uploads/banners/known.png")
     addin = client.get("/api/outlook/signature?email=john@company.com").text  # built fresh for every email
-    assert 'height="120"' in _img_tag(addin, "https://sig.test/banner/current.png?v=")
+    assert 'height="120"' in _img_tag(addin, "https://sig.test/banner/current.jpg?v=")
     # Saved signatures (installer, setup page) point at whatever is published later: automatic height.
     assert "height=" not in _img_tag(data["live_html"], "https://sig.test/banner/current.png")
 

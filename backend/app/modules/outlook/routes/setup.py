@@ -57,16 +57,27 @@ def _employee_for_key(db: Session, key: str) -> Employee:
 
 
 # --------------------------------------------------------------- email --
-def _email_html(employee: Employee, company: str, signature_html: str, link: str) -> str:
+def _email_html(employee: Employee, company: str, signature_html: str, link: str, automatic: bool = False) -> str:
+    """automatic: the add-in is installed for everyone (Settings), so the email is a short notice."""
     e = html.escape
+    if automatic:
+        heading = f"Hi {e(employee.first_name)}, your email signature is now automatic"
+        intro = (f"{e(company)} has added your official email signature to Outlook for you. It is added automatically "
+                 "to every new email, reply and forward, on the web, desktop and mobile. You don't need to do anything.")
+        button = "View my signature"
+    else:
+        heading = f"Hi {e(employee.first_name)}, your email signature is ready"
+        intro = (f"{e(company)} has created your official email signature. Click the button below to add it to Outlook. "
+                 "It will then be added automatically to your new emails and replies.")
+        button = "Set up my signature"
     return f"""<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f5f5fa;font-family:Arial,Helvetica,sans-serif;color:#374151;">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="640" style="max-width:640px;width:100%;margin:0 auto;background:#ffffff;border-radius:12px;border-collapse:separate;">
 <tr><td style="height:4px;background:#678b27;border-radius:12px 12px 0 0;font-size:0;line-height:0;">&nbsp;</td></tr>
 <tr><td style="padding:28px 32px 8px 32px;">
-  <p style="margin:0 0 12px 0;font-size:18px;font-weight:bold;color:#1f2937;">Hi {e(employee.first_name)}, your email signature is ready</p>
-  <p style="margin:0 0 20px 0;font-size:14px;line-height:21px;">{e(company)} has created your official email signature. Click the button below to add it to Outlook. It will then be added automatically to your new emails and replies.</p>
+  <p style="margin:0 0 12px 0;font-size:18px;font-weight:bold;color:#1f2937;">{heading}</p>
+  <p style="margin:0 0 20px 0;font-size:14px;line-height:21px;">{intro}</p>
   <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:#678b27;border-radius:8px;">
-    <a href="{e(link)}" target="_blank" style="display:inline-block;padding:12px 24px;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">Set up my signature</a>
+    <a href="{e(link)}" target="_blank" style="display:inline-block;padding:12px 24px;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">{button}</a>
   </td></tr></table>
   <p style="margin:16px 0 0 0;font-size:12px;color:#6b7280;">Or open this link: <a href="{e(link)}" style="color:#678b27;">{e(link)}</a></p>
 </td></tr>
@@ -75,13 +86,19 @@ def _email_html(employee: Employee, company: str, signature_html: str, link: str
 </table></body></html>"""
 
 
-def _email_body(employee: Employee, company: str, signature_html: str, link: str) -> str:
-    full = _email_html(employee, company, signature_html, link)
+def _email_body(employee: Employee, company: str, signature_html: str, link: str, automatic: bool = False) -> str:
+    full = _email_html(employee, company, signature_html, link, automatic)
     start = full.index("<table"); end = full.rindex("</body>")
     return full[start:end]
 
 
-def _email_text(employee: Employee, company: str, signature_html: str, link: str) -> str:
+def _email_text(employee: Employee, company: str, signature_html: str, link: str, automatic: bool = False) -> str:
+    if automatic:
+        return (
+            f"Hi {employee.first_name},\n\n{company} has added your official email signature to Outlook for you.\n"
+            "It is added automatically to every new email, reply and forward. You don't need to do anything.\n\n"
+            f"View your signature: {link}\n\nYour signature:\n\n{html_to_text(signature_html)}\n"
+        )
     return (
         f"Hi {employee.first_name},\n\n{company} has created your official email signature.\n"
         f"Open this link to add it to Outlook:\n{link}\n\nYour signature:\n\n{html_to_text(signature_html)}\n"
@@ -101,20 +118,21 @@ class SetupEmailRead(SetupLinkRead):
     sent: bool
 
 
-def _subject(company: str) -> str:
-    return f"Your {company} email signature is ready"
+def _subject(company: str, automatic: bool = False) -> str:
+    return f"Your {company} email signature is now automatic" if automatic else f"Your {company} email signature is ready"
 
 
 @admin_router.get("/signatures/{employee_id}/setup-link", response_model=ApiResponse[SetupLinkRead])
 def get_setup_link(employee_id: int, db: Session = Depends(get_db), _: User = Depends(require_admin)):
     employee = employee_service.get_employee(db, employee_id)
-    company = settings_service.get_app_settings(db).company_name
+    app_settings = settings_service.get_app_settings(db)
+    company, automatic = app_settings.company_name, app_settings.addin_deployed_for_everyone
     link = setup_link(employee.id)
     signature = signature_service.generate_employee_signature(db, employee.id).live_html
     return ok({
         "employee_id": employee.id, "email": employee.email, "link": link,
-        "subject": _subject(company), "email_configured": email_service.is_configured(),
-        "email_html": _email_body(employee, company, signature, link),
+        "subject": _subject(company, automatic), "email_configured": email_service.is_configured(),
+        "email_html": _email_body(employee, company, signature, link, automatic),
     })
 
 
@@ -123,12 +141,14 @@ def send_setup_email(employee_id: int, db: Session = Depends(get_db), admin: Use
     employee = employee_service.get_employee(db, employee_id)
     if not employee.is_active:
         raise AppError(409, "EMPLOYEE_INACTIVE", "Activate this employee before sending their signature.")
-    company = settings_service.get_app_settings(db).company_name
+    app_settings = settings_service.get_app_settings(db)
+    company, automatic = app_settings.company_name, app_settings.addin_deployed_for_everyone
     signature = signature_service.generate_employee_signature(db, employee.id).live_html
     link = setup_link(employee.id)
     email_service.send_email(
-        employee.email, _subject(company),
-        _email_html(employee, company, signature, link), _email_text(employee, company, signature, link),
+        employee.email, _subject(company, automatic),
+        _email_html(employee, company, signature, link, automatic),
+        _email_text(employee, company, signature, link, automatic),
     )
     audit_service.record(
         db, AuditAction.SIGNATURE_SETUP_EMAIL_SENT, user_id=admin.id, entity_type="employee",
@@ -136,7 +156,7 @@ def send_setup_email(employee_id: int, db: Session = Depends(get_db), admin: Use
     )
     db.commit()
     return ok({
-        "employee_id": employee.id, "email": employee.email, "link": link, "subject": _subject(company),
+        "employee_id": employee.id, "email": employee.email, "link": link, "subject": _subject(company, automatic),
         "email_configured": True, "sent": True,
     })
 
@@ -207,10 +227,22 @@ def setup_page(key: str, db: Session = Depends(get_db)):
         existing = ("Your existing Outlook signatures are not changed or removed. If you have chosen a default "
                     "signature in Outlook, it is kept; the Casterly signature is added automatically when no "
                     "default is set. You can always add it with <b>Insert Casterly signature</b> in a new email.")
+    if app_settings.addin_deployed_for_everyone:
+        # Installed for everyone by a Microsoft 365 admin: nothing to do; the steps stay as a fallback.
+        lead = (f'<p class="lead">Hi {e(employee.first_name)}, your {e(company)} email signature is added '
+                "<b>automatically</b> in Outlook (web, desktop and mobile) to every new email, reply and forward. "
+                "You don't need to do anything.</p>")
+        fallback_open = ('<details><summary class="small"><b>Signature not appearing?</b> Open the manual options '
+                         "(only if your administrator asks you to).</summary>")
+        fallback_close = "</details>"
+    else:
+        lead = (f'<p class="lead">Hi {e(employee.first_name)}, here is your {e(company)} email signature. '
+                "Choose the Outlook you use below.</p>")
+        fallback_open = fallback_close = ""
     body = f"""
-<p class="lead">Hi {e(employee.first_name)}, here is your {e(company)} email signature. Choose the Outlook you use below.</p>
+{lead}
 <div class="preview">{signature}</div>
-
+{fallback_open}
 <section>
   <h2><span class="n">1</span> New Outlook or Outlook on the web</h2>
   <p>Add the Casterly add-in once. After that your signature is added <b>automatically</b> to every new email, reply and forward, and banner updates appear by themselves.</p>
@@ -235,6 +267,7 @@ def setup_page(key: str, db: Session = Depends(get_db)):
   <div class="row"><button onclick="copySignature(this)">Copy signature</button>
   <a class="btn light" href="{e(base)}/setup/{e(key)}/signature.html">Download Signature HTML</a></div>
 </section>
+{fallback_close}
 <template id="sig">{signature}</template>
 """
     return HTMLResponse(_page(f"{company} email signature", body), headers={"Cache-Control": "no-store"})
