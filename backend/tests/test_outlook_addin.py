@@ -125,7 +125,8 @@ def test_runtime_files_point_at_this_server(client):
     assert 'Office.actions.associate("onNewMessageComposeHandler"' in js.text
     assert "https://sig.test/api/outlook/signature" in js.text
     assert "setSignatureAsync(" in js.text and "isClientSignatureEnabledAsync" in js.text
-    assert "disableClientSignatureAsync(" not in js.text  # never force Outlook to "no signature"
+    # Outlook's own signature is only switched off behind the admin setting (see test_addin_behaviour).
+    assert "sig.disableClient" in js.text
     page = client.get("/outlook-addin/commands.html")
     assert "office.js" in page.text and "https://sig.test/outlook-addin/launchevent.js" in page.text
 
@@ -149,7 +150,7 @@ def test_signature_by_email_is_fresh_on_every_call(client, admin_headers, templa
 
 def _addin_banner_urls(client) -> tuple[str, str]:
     html = client.get("/api/outlook/signature?email=john@company.com").text
-    image = re.search(r'<img src="(https://sig\.test/banner/current\.png[^"]*)"', html)
+    image = re.search(r'<img src="(https://sig\.test/banner/current\.(?:png|jpg)[^"]*)"', html)
     link = re.search(r'<a href="(https://sig\.test/banner/current[^".]*)"', html)
     assert image and link, html
     return image.group(1).replace("&amp;", "&"), link.group(1).replace("&amp;", "&")
@@ -164,21 +165,21 @@ def test_addin_banner_url_changes_with_every_banner_change(client, admin_headers
     a = create_banner(client, admin_headers, "Launch")
     assert publish(client, admin_headers, a["id"]).status_code == 200
     a_image, a_link = _addin_banner_urls(client)
-    assert a_image.startswith(f"https://sig.test/banner/current.png?v={a['id']}-")
+    assert a_image.startswith(f"https://sig.test/banner/current.jpg?v={a['id']}-")  # opaque: light JPEG
     assert a_link.startswith(f"https://sig.test/banner/current?v={a['id']}-")
     assert _addin_banner_urls(client) == (a_image, a_link)  # stable while nothing changes
 
     b = create_banner(client, admin_headers, "Summer")
     assert publish(client, admin_headers, b["id"]).status_code == 200
     b_image, _ = _addin_banner_urls(client)
-    assert b_image.startswith(f"https://sig.test/banner/current.png?v={b['id']}-")
+    assert b_image.startswith(f"https://sig.test/banner/current.jpg?v={b['id']}-")
 
     # Editing the published banner (new image, same banner) also changes the URL.
     edit = client.put(f"/api/banners/{b['id']}", headers=admin_headers,
                       json=banner_payload("Summer", image_url=stored_image("banners/summer-v2.png", (960, 240))))
     assert edit.status_code == 200, edit.text
     edited_image, _ = _addin_banner_urls(client)
-    assert edited_image != b_image and edited_image.startswith(f"https://sig.test/banner/current.png?v={b['id']}-")
+    assert edited_image != b_image and edited_image.startswith(f"https://sig.test/banner/current.jpg?v={b['id']}-")
 
     assert client.post(f"/api/banners/{b['id']}/unpublish", headers=admin_headers).status_code == 200
     assert _addin_banner_urls(client)[0] == "https://sig.test/banner/current.png?v=none"

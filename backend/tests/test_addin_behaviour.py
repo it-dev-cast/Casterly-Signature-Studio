@@ -22,10 +22,12 @@ SETTINGS = {"company_name": "Casterly Private Limited", "company_website": None,
 def _sig(client, email):
     r = client.get("/api/outlook/signature", params={"email": email})
     return {"status": r.status_code, "html": r.text if r.status_code == 200 else "",
-            "mode": r.headers.get("x-casterly-signature-mode")}
+            "mode": r.headers.get("x-casterly-signature-mode"),
+            "disable": r.headers.get("x-casterly-disable-client-signature")}
 
 
-def run(client, user, composes=("auto",), outlook_default=False, emails=None, mobile=None):
+def run(client, user, composes=("auto",), outlook_default=False, emails=None, mobile=None, storage=None,
+        offline=False):
     emails = emails or [user["email"]]
     cfg = {
         "script": client.get("/outlook-addin/launchevent.js").text,
@@ -34,6 +36,8 @@ def run(client, user, composes=("auto",), outlook_default=False, emails=None, mo
         "signatures": {e: _sig(client, e) for e in emails},
         "composes": list(composes),
         "mobile": mobile,
+        "storage": storage or {},
+        "offline": offline,
     }
     out = subprocess.run(["node", str(HARNESS)], input=json.dumps(cfg), capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr
@@ -82,7 +86,7 @@ def test_updating_the_employee_updates_the_next_email(client, db, admin_headers,
 
     [after] = run(client, user)
     assert "Senior Software Developer" in after["signature"]
-    assert "/banner/current.png" in after["signature"]  # live banner address: always the current banner
+    assert "/banner/current.jpg?v=" in after["signature"]  # live (light) banner address: always the current banner
 
 
 def test_reconnecting_and_repeated_emails_never_duplicate(client, admin_headers, template, rajatha):
@@ -147,3 +151,51 @@ def test_setup_page_uses_the_casterly_signature_name_for_both_defaults(client, t
     assert "name it <b>Casterly signature</b>" in page
     assert "Default for new messages" in page and "Default for replies and forwards" in page
     assert "never" in page and "(no signature)" not in page
+
+
+# ---------------------------------------------------------------- rollout (Dec 2026) --
+RAJATHA = {"email": "rajatha18@outlook.com", "name": "Rajatha"}
+SIG_KEY = "casterly.signature.rajatha18@outlook.com"
+
+
+def test_second_email_uses_the_signature_kept_on_the_device_without_inserting_twice(client, template, rajatha):
+    first, second = run(client, RAJATHA, composes=["auto", "auto"])
+    assert first["inserts"] and len(first["inserts"]) == 1  # nothing on the device yet: inserted once, fresh
+    assert SIG_KEY in first["storage"]
+    # Second email: the kept copy goes in at once; the fresh one is identical, so it isn't inserted again.
+    assert len(second["inserts"]) == 1 and "Rajatha P" in second["signature"]
+
+
+def test_a_change_replaces_the_kept_signature_in_the_same_email(client, template, rajatha):
+    old = json.dumps({"html": "<p>OLD Rajatha signature</p>", "mode": "replace", "disableClient": False})
+    [res] = run(client, RAJATHA, storage={SIG_KEY: old})
+    assert res["inserts"][0] == "<p>OLD Rajatha signature</p>"  # instant, from the device
+    assert "Rajatha P" in res["signature"] and "OLD" not in res["signature"]  # then the latest
+    assert "Rajatha P" in json.loads(res["storage"][SIG_KEY])["html"]  # and kept for next time
+
+
+def test_offline_keeps_the_signature_from_the_device(client, template, rajatha):
+    kept = json.dumps({"html": "<p>KEPT Rajatha signature</p>", "mode": "replace", "disableClient": False})
+    [res] = run(client, RAJATHA, storage={SIG_KEY: kept}, offline=True)
+    assert res["signature"] == "<p>KEPT Rajatha signature</p>"
+    assert res["reports"][0]["status"] == "inserted" and "Failed to fetch" in res["reports"][0]["detail"]
+    [none] = run(client, RAJATHA, offline=True)  # nothing kept and offline: nothing inserted, error reported
+    assert none["signature"] is None and none["reports"][0]["status"] == "error"
+
+
+def test_reports_once_a_day_unless_something_changes(client, template, rajatha):
+    results = run(client, RAJATHA, composes=["auto", "auto", "auto"])
+    assert [len(r["reports"]) for r in results] == [1, 0, 0]
+    [button] = run(client, RAJATHA, composes=["button"])
+    assert len(button["reports"]) == 1  # the button always reports
+
+
+def test_own_outlook_signature_switched_off_only_when_the_admin_turned_it_on(client, admin_headers, template, rajatha):
+    [off] = run(client, RAJATHA, outlook_default=True)
+    assert off["disabledClientSignature"] is False  # default: never touched
+
+    client.put("/api/settings", json={**SETTINGS, "addin_disable_outlook_signature": True}, headers=admin_headers)
+    [on] = run(client, RAJATHA, outlook_default=True)
+    assert on["disabledClientSignature"] is True and "Rajatha P" in on["signature"]
+    [no_own] = run(client, RAJATHA, outlook_default=False)
+    assert no_own["disabledClientSignature"] is False  # nothing to switch off

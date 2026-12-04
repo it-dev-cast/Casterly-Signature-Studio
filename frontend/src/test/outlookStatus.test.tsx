@@ -75,7 +75,7 @@ describe('Settings: keep or replace the employee’s own Outlook signature', () 
   it('defaults to using the Signature Studio signature and saves a change', async () => {
     const settings: AppSettings = {
       company_name: 'Casterly Private Limited', company_website: null, legal_disclaimer: null, show_logo_in_signature: true,
-      addin_replace_outlook_signature: true, company_logo_url: '/static/brand/casterly-logo.png',
+      addin_replace_outlook_signature: true, addin_disable_outlook_signature: false, addin_deployed_for_everyone: false, company_logo_url: '/static/brand/casterly-logo.png',
       public_base_url: 'https://x.example', updated_at: '2026-09-25T00:00:00Z',
     }
     mocked.settingsApi.get.mockResolvedValue(settings)

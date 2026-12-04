@@ -51,6 +51,8 @@ class SettingsRead(ORMModel):
     legal_disclaimer: str | None
     show_logo_in_signature: bool
     addin_replace_outlook_signature: bool
+    addin_disable_outlook_signature: bool
+    addin_deployed_for_everyone: bool
     company_logo_url: str  # built-in logo, path on this server, read-only
     public_base_url: str  # where Outlook and email recipients load everything from
     updated_at: datetime
@@ -62,6 +64,9 @@ class SettingsUpdate(BaseModel):
     legal_disclaimer: str | None = Field(default=None, max_length=1000)
     show_logo_in_signature: bool = True
     addin_replace_outlook_signature: bool = True
+    # None = leave unchanged (older clients don't send these).
+    addin_disable_outlook_signature: bool | None = None
+    addin_deployed_for_everyone: bool | None = None
 
     @field_validator("company_name", mode="before")
     @classmethod

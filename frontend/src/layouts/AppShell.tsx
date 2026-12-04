@@ -4,6 +4,7 @@ import {
   Image,
   LayoutDashboard,
   LayoutTemplate,
+  MailCheck,
   LogOut,
   Menu,
   PenLine,
@@ -50,6 +51,7 @@ const ADMIN_NAV: NavSection[] = [
       { to: '/admin/signatures', label: 'Signatures', icon: PenLine, hue: 'emerald' },
       { to: '/admin/banners', label: 'Banners', icon: Image, hue: 'orange' },
       { to: '/admin/templates', label: 'Templates', icon: LayoutTemplate, hue: 'cyan' },
+      { to: '/admin/coverage', label: 'Outlook Coverage', icon: MailCheck, hue: 'teal' },
     ],
   },
   {
@@ -77,6 +79,7 @@ const PAGE_TITLES: Record<string, string> = {
   signatures: 'Signatures',
   banners: 'Banners',
   templates: 'Templates',
+  coverage: 'Outlook Coverage',
   audit: 'Audit Logs',
   settings: 'Settings',
   signature: 'My Signature',

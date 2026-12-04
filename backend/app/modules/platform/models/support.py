@@ -1,7 +1,7 @@
 """Supporting tables: revoked JWTs (logout) and global application settings."""
 from datetime import datetime
 
-from sqlalchemy import Boolean, ForeignKey, String, Text, true
+from sqlalchemy import Boolean, ForeignKey, String, Text, false, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.database import Base
@@ -33,6 +33,17 @@ class AppSettings(Base):
     # when one is enabled. Outlook's saved signature settings are never changed either way.
     addin_replace_outlook_signature: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()
+    )
+    # Outlook add-in: True = when an employee's own Outlook default signature is switched on, the
+    # add-in switches it off (Outlook's "No signature" for that mailbox), so only the Casterly
+    # signature appears. Turn on only after the add-in is installed for everyone.
+    addin_disable_outlook_signature: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    # True once a Microsoft 365 admin has installed the add-in for all employees: setup emails and
+    # the setup page then say the signature is automatic instead of listing install steps.
+    addin_deployed_for_everyone: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
     )
     legal_disclaimer: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(

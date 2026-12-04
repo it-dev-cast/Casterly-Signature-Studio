@@ -23,6 +23,8 @@ def _read(row: AppSettings) -> dict:
         "legal_disclaimer": row.legal_disclaimer,
         "show_logo_in_signature": row.show_logo_in_signature,
         "addin_replace_outlook_signature": row.addin_replace_outlook_signature,
+        "addin_disable_outlook_signature": row.addin_disable_outlook_signature,
+        "addin_deployed_for_everyone": row.addin_deployed_for_everyone,
         "company_logo_url": branding.LOGO_PATH,  # the app loads it from its own server
         "public_base_url": get_config().public_base_url,
         "updated_at": row.updated_at,

@@ -175,6 +175,6 @@ def test_saved_installer_addin_and_html_outputs_put_the_address_under_the_banner
     key = installer.employee_key_signature(emp["id"])
     saved = client.get("/api/installer/signature", params={"e": emp["id"], "s": key}).json()["data"]["html"]
     for html, banner in ((raw, "banners/banner-a.png"), (data["live_html"], "/banner/current.png"),
-                         (addin, "/banner/current.png?v="), (saved, "/banner/current.png")):
+                         (addin, "/banner/current.jpg?v="), (saved, "/banner/current.png")):
         assert html.index(banner) < html.index(TOWERS), banner
         assert _contact_labels(html) == ["P", "E", "W"]

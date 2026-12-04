@@ -194,11 +194,41 @@ export interface AppSettings {
   show_logo_in_signature: boolean
   /** Outlook add-in: replace an employee's own Outlook default signature in new emails (default: keep it). */
   addin_replace_outlook_signature: boolean
+  /** Outlook add-in switches off an employee's own Outlook signature (turn on only once everyone has the add-in). */
+  addin_disable_outlook_signature: boolean
+  /** A Microsoft 365 admin installed the add-in for everyone: setup emails become a short notice. */
+  addin_deployed_for_everyone: boolean
   /** The built-in company logo (read-only). */
   company_logo_url: string
   /** Where Outlook and email recipients load images and the add-in from. */
   public_base_url: string
   updated_at: string
+}
+
+export type CoverageStatus = 'working' | 'not_recent' | 'kept_own' | 'error' | 'not_set_up'
+
+export interface CoverageItem {
+  employee_id: number
+  full_name: string
+  email: string
+  designation: string
+  department: string | null
+  status: CoverageStatus
+  /** Which Outlook last used the add-in, e.g. "Outlook on the web / new Outlook". */
+  outlook: string | null
+  last_inserted_at: string | null
+  last_seen_at: string | null
+  last_detail: string | null
+  classic_installed_at: string | null
+}
+
+export interface Coverage {
+  items: CoverageItem[]
+  counts: Record<CoverageStatus, number>
+  total: number
+  stale_after_days: number
+  deployed_for_everyone: boolean
+  disable_outlook_signature: boolean
 }
 
 export interface OutlookStatus {

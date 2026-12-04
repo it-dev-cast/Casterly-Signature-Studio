@@ -2,6 +2,7 @@ import type {
   AppSettings,
   AppSettingsInput,
   AuditLog,
+  Coverage,
   Banner,
   BannerInput,
   BannerStatus,
@@ -87,6 +88,7 @@ export const signaturesApi = {
     request<Omit<SetupLink, 'email_html'> & { sent: boolean }>(`/api/signatures/${employeeId}/send-setup-email`, { method: 'POST' }),
   setupLink: (employeeId: number) => request<SetupLink>(`/api/signatures/${employeeId}/setup-link`),
   outlookStatus: (employeeId: number) => request<OutlookStatus>(`/api/signatures/${employeeId}/outlook-status`),
+  coverage: () => request<Coverage>('/api/outlook/coverage'),
 }
 
 export interface SetupLink {

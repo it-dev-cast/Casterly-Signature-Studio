@@ -20,6 +20,7 @@ from app.modules.signatures.renderers.html_utils import e
 from app.modules.banners.services import banner_service
 from app.modules.employees.services import employee_service
 from app.modules.platform.services import settings_service
+from app.modules.platform.services.storage_service import image_is_opaque
 from app.modules.signatures.services import template_service
 from app.modules.signatures.services.signature_photo import signature_photo_path
 from app.utils.urls import resolve_public_url
@@ -83,6 +84,8 @@ def template_style(template: SignatureTemplate | None) -> TemplateStyle:
 
 # Fixed public addresses that always serve the CURRENT published banner (app/modules/banners/routes/live_banner.py).
 LIVE_BANNER_IMAGE = "/banner/current.png"
+# Light version for signatures built fresh for every email (Outlook add-in): JPEG, signature-sized.
+LIVE_BANNER_IMAGE_LIGHT = "/banner/current.jpg"
 LIVE_BANNER_LINK = "/banner/current"
 
 
@@ -94,7 +97,8 @@ def banner_version(banner: Banner | None) -> str:
 
 
 def live_banner_view(
-    app_settings: AppSettings | None, version: str | None = None, height: int | None = None
+    app_settings: AppSettings | None, version: str | None = None, height: int | None = None,
+    light: bool = False,
 ) -> BannerView:
     """Banner that points at the live addresses instead of one specific banner.
 
@@ -107,11 +111,13 @@ def live_banner_view(
     email sent with an older version still shows the current banner once its cache expires.
 
     `height` is only safe with `version`: a plain address can later serve a banner of another shape.
+    `light` (with `version`): the lighter JPEG address, for a banner without transparency.
     """
     query = f"?v={version}" if version else ""
+    image = LIVE_BANNER_IMAGE_LIGHT if light and version else LIVE_BANNER_IMAGE
     return BannerView(
         title=app_settings.company_name if app_settings else "Company banner",
-        image_src=(resolve_public_url(LIVE_BANNER_IMAGE) or "") + query,
+        image_src=(resolve_public_url(image) or "") + query,
         target_url=resolve_public_url(LIVE_BANNER_LINK) + query,
         height=height,
     )
@@ -129,7 +135,8 @@ def render_signature_html(
     if live_banner:
         if versioned_banner:
             # Built fresh for every email, so the current banner's height is right for it.
-            banner_view = live_banner_view(app_settings, banner_version(banner), banner_service.display_height(banner))
+            banner_view = live_banner_view(app_settings, banner_version(banner), banner_service.display_height(banner),
+                                           light=banner is not None and image_is_opaque(banner.image_url))
         else:
             banner_view = live_banner_view(app_settings)
     else:

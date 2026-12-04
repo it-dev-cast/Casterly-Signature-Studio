@@ -43,7 +43,7 @@ export function apiMockFactory() {
       archive: vi.fn(),
       remove: vi.fn(),
     },
-    signaturesApi: { get: vi.fn(), mine: vi.fn(), downloadDocument: vi.fn(), outlookInstaller: vi.fn(), sendSetupEmail: vi.fn(), setupLink: vi.fn(), outlookStatus: vi.fn(async () => ({ addin: null, classic_installed_at: null, replace_outlook_signature: false, addin_can_set_default: false })) },
+    signaturesApi: { get: vi.fn(), mine: vi.fn(), downloadDocument: vi.fn(), outlookInstaller: vi.fn(), sendSetupEmail: vi.fn(), setupLink: vi.fn(), outlookStatus: vi.fn(async () => ({ addin: null, classic_installed_at: null, replace_outlook_signature: false, addin_can_set_default: false })), coverage: vi.fn() },
     templatesApi: {
       list: vi.fn(async () => []),
       layouts: vi.fn(async () => []),
