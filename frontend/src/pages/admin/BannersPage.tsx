@@ -73,8 +73,15 @@ export function BannersPage() {
   const [pending, setPending] = useState<Pending>(null)
 
   const all = useMemo(() => banners.data ?? [], [banners.data])
-  const publishedRow = all.find((b) => b.status === 'PUBLISHED') ?? null
-  const publishedDetail = useBanner(publishedRow?.id ?? null)
+  // The everyday banner is the one published without dates; banners with dates (festivals)
+  // show only inside their window and the everyday banner comes back afterwards.
+  const isEveryday = (b: Banner) => !b.start_date && !b.end_date
+  const publishedRow = all.find((b) => b.status === 'PUBLISHED' && isEveryday(b)) ?? null
+  const shownRow = all.find((b) => b.is_current) ?? publishedRow ?? all.find((b) => b.status === 'PUBLISHED') ?? null
+  const publishedDetail = useBanner(shownRow?.id ?? null)
+  const upcoming = all
+    .filter((b) => b.status === 'PUBLISHED' && b.effective_status === 'SCHEDULED')
+    .sort((a, b) => (a.start_date ?? '').localeCompare(b.start_date ?? ''))
   const counts = useMemo(
     () => ({
       all: all.length,
@@ -130,7 +137,7 @@ export function BannersPage() {
         icon={ImageIcon}
         hue="orange"
         title="Banners"
-        description="One published banner is added to every employee signature automatically."
+        description="The everyday banner is added to every employee signature. Banners with dates, such as festivals, can be published ahead: they show only between their dates and the everyday banner comes back afterwards."
         actions={
           <Button icon={<Plus className="h-4 w-4" />} onClick={() => openEditor(null)}>
             Create Banner
@@ -142,11 +149,14 @@ export function BannersPage() {
         <CurrentBannerCard
           title="Current Published Banner"
           description={
-            publishedDetail.data && publishedDetail.data.effective_status !== 'PUBLISHED'
+            (publishedDetail.data && publishedDetail.data.effective_status !== 'PUBLISHED'
               ? publishedDetail.data.effective_status === 'SCHEDULED'
                 ? 'Scheduled: it will appear in signatures once its start date is reached.'
                 : 'Expired: its end date has passed, so signatures currently have no banner.'
-              : 'This banner currently appears in employee signatures.'
+              : publishedDetail.data && !isEveryday(publishedDetail.data) && publishedDetail.data.end_date
+                ? `Shown until ${formatDateTime(publishedDetail.data.end_date)}${publishedRow ? `, then “${publishedRow.name}” comes back` : ''}.`
+                : 'This banner currently appears in employee signatures.') +
+            (upcoming.length ? ` Coming up: ${upcoming.map((b) => `${b.name} (${formatDateTime(b.start_date)})`).join(', ')}.` : '')
           }
           banner={publishedDetail.data ?? null}
           loading={banners.isLoading || (publishedRow !== null && publishedDetail.isLoading)}
@@ -214,6 +224,7 @@ export function BannersPage() {
                       <td className={table.td}>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <BannerStatusBadge status={b.effective_status} />
+                          {b.is_current && <Badge tone="green" dot>In signatures now</Badge>}
                           {b.meets_size_rule === false && <WrongSizeBadge />}
                         </div>
                       </td>
@@ -265,7 +276,11 @@ export function BannersPage() {
 
       <PublishConfirmDialog
         {...dialogProps('publish')}
-        replacing={publishedRow && pending?.banner.id !== publishedRow.id ? publishedRow.name : null}
+        replacing={
+          publishedRow && pending && isEveryday(pending.banner) && pending.banner.id !== publishedRow.id ? publishedRow.name : null
+        }
+        schedule={pending && !isEveryday(pending.banner) ? { start: pending.banner.start_date, end: pending.banner.end_date } : null}
+        everyday={publishedRow?.name ?? null}
       />
       <UnpublishConfirmDialog {...dialogProps('unpublish')} />
       <ArchiveConfirmDialog {...dialogProps('archive')} />

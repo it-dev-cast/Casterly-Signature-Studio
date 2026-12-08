@@ -31,7 +31,8 @@ def test_alembic_upgrade_matches_models():
             assert migrated_cols == set(table.columns.keys()), name
         # The "only one" rules are partial unique indexes in PostgreSQL.
         indexes = {i["name"]: i for t in ("banners", "signature_templates") for i in inspector.get_indexes(t)}
-        assert indexes["uq_banners_single_published"]["unique"]
+        assert indexes["uq_banners_single_standing"]["unique"]  # one everyday banner (0010)
+        assert "uq_banners_single_published" not in indexes
         assert indexes["uq_signature_templates_single_active"]["unique"]
     finally:
         engine.dispose()

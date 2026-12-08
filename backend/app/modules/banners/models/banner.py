@@ -11,15 +11,21 @@ from app.database.types import UTCDateTime
 
 
 class Banner(TimestampMixin, Base):
-    """A company-wide banner. Only ONE row may be PUBLISHED at a time (DB-enforced)."""
+    """A company-wide banner.
+
+    Several banners may be PUBLISHED: at most one standing banner without dates (DB-enforced)
+    and dated campaigns whose windows don't overlap (checked in banner_service). Inside its
+    window a campaign is shown instead of the standing banner.
+    """
 
     __tablename__ = "banners"
     __table_args__ = (
         Index(
-            "uq_banners_single_published",
+            "uq_banners_single_standing",
             "status",
             unique=True,
-            postgresql_where=text("status = 'PUBLISHED'"),
+            postgresql_where=text("status = 'PUBLISHED' AND start_date IS NULL AND end_date IS NULL"),
+            sqlite_where=text("status = 'PUBLISHED' AND start_date IS NULL AND end_date IS NULL"),
         ),
     )
 
