@@ -19,20 +19,36 @@ from app.utils.urls import resolve_public_url
 # --------------------------------------------------------------------------- #
 # Current banner - the ONLY place that decides which banner is in signatures. #
 # --------------------------------------------------------------------------- #
+def is_standing(banner: Banner) -> bool:
+    """The everyday banner: published with no start or end date. A banner with dates is a
+    campaign (e.g. a festival) that shows only inside its window."""
+    return banner.start_date is None and banner.end_date is None
+
+
 def get_current_published_banner(db: Session, now: datetime | None = None) -> Banner | None:
     """The banner that belongs in every signature right now, or None.
 
-    A banner is current when it is PUBLISHED and `now` falls inside its optional
-    start/end window. Uses the (status) index; at most one PUBLISHED row exists.
+    Several banners can be PUBLISHED: at most one standing banner (no dates) and any number of
+    campaigns with date windows that don't overlap. A campaign inside its window wins; when none
+    is running, the standing banner shows. So a festival banner can be published weeks ahead
+    and the everyday banner comes back on its own when the festival ends.
     """
     now = now or utcnow()
-    return db.scalar(
-        select(Banner).where(
-            Banner.status == BannerStatus.PUBLISHED,
-            or_(Banner.start_date.is_(None), Banner.start_date <= now),
-            or_(Banner.end_date.is_(None), Banner.end_date > now),
-        )
+    live = list(
+        db.scalars(
+            select(Banner).where(
+                Banner.status == BannerStatus.PUBLISHED,
+                or_(Banner.start_date.is_(None), Banner.start_date <= now),
+                or_(Banner.end_date.is_(None), Banner.end_date > now),
+            )
+        ).unique().all()
     )
+    if not live:
+        return None
+    campaigns = [b for b in live if not is_standing(b)]
+    if campaigns:
+        return max(campaigns, key=lambda b: (b.start_date or b.published_at or b.created_at, b.id))
+    return live[0]
 
 
 def effective_status(banner: Banner, now: datetime | None = None) -> BannerStatus:
@@ -144,8 +160,36 @@ def get_banner(db: Session, banner_id: int, *, for_update: bool = False) -> Bann
 
 
 def get_published_row(db: Session) -> Banner | None:
-    """The row holding PUBLISHED status (it may be scheduled or expired)."""
-    return db.scalar(select(Banner).where(Banner.status == BannerStatus.PUBLISHED))
+    """The standing published banner (no dates), if any."""
+    return db.scalar(
+        select(Banner).where(
+            Banner.status == BannerStatus.PUBLISHED, Banner.start_date.is_(None), Banner.end_date.is_(None)
+        )
+    )
+
+
+def _windows_overlap(a: Banner, b: Banner) -> bool:
+    a_start, a_end = a.start_date, a.end_date
+    b_start, b_end = b.start_date, b.end_date
+    return (a_end is None or b_start is None or b_start < a_end) and (b_end is None or a_start is None or a_start < b_end)
+
+
+def _check_campaign_window(db: Session, banner: Banner, now: datetime) -> None:
+    """A campaign may not overlap another published campaign that hasn't ended."""
+    others = db.scalars(
+        select(Banner)
+        .where(Banner.status == BannerStatus.PUBLISHED, Banner.id != banner.id)
+        .with_for_update(of=Banner)
+    ).unique().all()
+    for other in others:
+        if is_standing(other) or (other.end_date is not None and other.end_date <= now):
+            continue
+        if _windows_overlap(banner, other):
+            raise conflict(
+                "BANNER_DATES_OVERLAP",
+                f"These dates overlap '{other.name}', which is already published for that period. "
+                "Change the dates or unpublish the other banner first.",
+            )
 
 
 # ------------------------------- mutations -------------------------------- #
@@ -171,6 +215,27 @@ def update_banner(db: Session, banner_id: int, data: BannerUpdate, actor: User) 
         check_new_image_ref(data.image_url, "banner")
     for name, value in data.model_dump().items():
         setattr(banner, name, value)
+    if banner.status == BannerStatus.PUBLISHED:
+        # Keep the publishing rules when a published banner's dates are edited.
+        if is_standing(banner):
+            other = db.scalar(
+                select(Banner).where(
+                    Banner.status == BannerStatus.PUBLISHED, Banner.id != banner.id,
+                    Banner.start_date.is_(None), Banner.end_date.is_(None),
+                )
+            )
+            if other is not None:
+                db.rollback()
+                raise conflict(
+                    "STANDING_BANNER_EXISTS",
+                    f"'{other.name}' is already the everyday banner. Give this banner dates, or unpublish '{other.name}' first.",
+                )
+        else:
+            try:
+                _check_campaign_window(db, banner, utcnow())
+            except AppError:
+                db.rollback()
+                raise
     audit_service.record(
         db, AuditAction.BANNER_UPDATED, user_id=actor.id, entity_type="banner",
         entity_id=banner.id, description=f"Updated banner '{banner.name}'", obj=banner,
@@ -181,7 +246,7 @@ def update_banner(db: Session, banner_id: int, data: BannerUpdate, actor: User) 
 
 
 def publish_banner(db: Session, banner_id: int, actor: User) -> Banner:
-    """Atomically make `banner_id` the one PUBLISHED banner."""
+    """Publish `banner_id`: as the standing banner (no dates) or as a dated campaign."""
     try:
         banner = get_banner(db, banner_id, for_update=True)
         if banner.status == BannerStatus.ARCHIVED:
@@ -198,17 +263,24 @@ def publish_banner(db: Session, banner_id: int, actor: User) -> Banner:
         if banner.end_date and banner.end_date <= now:
             raise bad_request("BANNER_EXPIRED", "This banner's end date has already passed.")
 
-        # 2-3. Demote the currently published banner (kept as a draft for history).
-        previous = db.scalar(
-            select(Banner).where(Banner.status == BannerStatus.PUBLISHED).with_for_update(of=Banner)
-        )
-        if previous is not None:
-            previous.status = BannerStatus.DRAFT
-            db.flush()  # free the single-published unique index before promoting
-            audit_service.record(
-                db, AuditAction.BANNER_UNPUBLISHED, user_id=actor.id, entity_type="banner",
-                entity_id=previous.id, description=f"Unpublished '{previous.name}' (replaced by '{banner.name}')",
+        # 2-3. A standing banner replaces the previous standing one (kept as a draft for
+        # history). A campaign with dates replaces nothing: it shows only in its window and the
+        # standing banner returns afterwards; it may not overlap another published campaign.
+        if is_standing(banner):
+            previous = db.scalar(
+                select(Banner)
+                .where(Banner.status == BannerStatus.PUBLISHED, Banner.start_date.is_(None), Banner.end_date.is_(None))
+                .with_for_update(of=Banner)
             )
+            if previous is not None:
+                previous.status = BannerStatus.DRAFT
+                db.flush()  # free the single-standing unique index before promoting
+                audit_service.record(
+                    db, AuditAction.BANNER_UNPUBLISHED, user_id=actor.id, entity_type="banner",
+                    entity_id=previous.id, description=f"Unpublished '{previous.name}' (replaced by '{banner.name}')",
+                )
+        else:
+            _check_campaign_window(db, banner, now)
 
         # 4-6. Publish, stamp and audit.
         banner.status = BannerStatus.PUBLISHED
@@ -231,7 +303,7 @@ def publish_banner(db: Session, banner_id: int, actor: User) -> Banner:
 def unpublish_banner(db: Session, banner_id: int, actor: User) -> Banner:
     banner = get_banner(db, banner_id)
     if banner.status != BannerStatus.PUBLISHED:
-        raise conflict("NOT_PUBLISHED", "Only the published banner can be unpublished.")
+        raise conflict("NOT_PUBLISHED", "Only a published banner can be unpublished.")
     banner.status = BannerStatus.DRAFT
     audit_service.record(
         db, AuditAction.BANNER_UNPUBLISHED, user_id=actor.id, entity_type="banner",

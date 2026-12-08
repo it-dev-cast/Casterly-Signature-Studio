@@ -1,5 +1,6 @@
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { Alert } from '../ui/States'
+import { formatDateTime } from '../../utils/format'
 
 interface BaseProps {
   open: boolean
@@ -8,12 +9,25 @@ interface BaseProps {
   onCancel: () => void
 }
 
-export function PublishConfirmDialog({ bannerName, replacing, ...props }: BaseProps & { bannerName?: string; replacing?: string | null }) {
+/** Start / end of a banner with dates (a campaign such as a festival); null for an everyday banner. */
+export type BannerSchedule = { start: string | null; end: string | null } | null
+
+export function PublishConfirmDialog({
+  bannerName,
+  replacing,
+  schedule,
+  everyday,
+  ...props
+}: BaseProps & { bannerName?: string; replacing?: string | null; schedule?: BannerSchedule; everyday?: string | null }) {
   return (
     <ConfirmDialog
       {...props}
       title="Publish this banner?"
-      message="Publishing this banner will make it appear in employee email signatures."
+      message={
+        schedule
+          ? 'This banner has dates: it appears in employee email signatures only between them.'
+          : 'Publishing this banner will make it appear in employee email signatures.'
+      }
       confirmLabel="Publish Banner"
     >
       {bannerName && (
@@ -21,9 +35,20 @@ export function PublishConfirmDialog({ bannerName, replacing, ...props }: BasePr
           Banner: <span className="font-medium text-slate-900">{bannerName}</span>
         </p>
       )}
+      {schedule && (
+        <Alert tone="info">
+          Shown {schedule.start ? `from ${formatDateTime(schedule.start)}` : 'from now'}
+          {schedule.end ? ` until ${formatDateTime(schedule.end)}` : ' with no end date'}.{' '}
+          {everyday
+            ? `“${everyday}” stays published and comes back in signatures ${schedule.end ? 'when this one ends' : 'if this one is unpublished'}.`
+            : schedule.end
+              ? 'Signatures have no banner outside these dates unless an everyday banner (one without dates) is published.'
+              : ''}
+        </Alert>
+      )}
       {replacing && (
         <Alert tone="warning">
-          “{replacing}” is currently published and will be unpublished automatically.
+          “{replacing}” is the current everyday banner and will be unpublished automatically.
         </Alert>
       )}
       <p className="text-xs text-slate-500">Emails that have already been sent are not changed.</p>

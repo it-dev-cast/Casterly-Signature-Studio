@@ -66,7 +66,7 @@ function toInput(v: Values): BannerInput {
 
 interface Props {
   banner?: BannerWithHtml | Banner | null
-  /** The banner currently holding PUBLISHED status, for the publish warning. */
+  /** The published everyday banner (no dates), for the publish warning. */
   published?: Banner | null
   onClose: () => void
 }
@@ -147,7 +147,11 @@ export function BannerEditorDialog({ banner, published, onClose }: Props) {
     if (!savedId) return
     try {
       await publish.mutateAsync(savedId)
-      toast.success('Banner published. It now appears in every employee signature.')
+      toast.success(
+        hasDates
+          ? 'Banner published. It appears in every employee signature between its dates.'
+          : 'Banner published. It now appears in every employee signature.',
+      )
       setConfirmOpen(false)
       onClose()
     } catch (err) {
@@ -156,7 +160,9 @@ export function BannerEditorDialog({ banner, published, onClose }: Props) {
     }
   }
 
-  const replacing = published && published.id !== savedId ? published.name : null
+  const hasDates = Boolean(values.start_date || values.end_date)
+  const replacing = !hasDates && published && published.id !== savedId ? published.name : null
+  const schedule = hasDates ? { start: fromLocalInput(values.start_date), end: fromLocalInput(values.end_date) } : null
 
   return (
     <>
@@ -247,6 +253,8 @@ export function BannerEditorDialog({ banner, published, onClose }: Props) {
         open={confirmOpen}
         bannerName={values.name}
         replacing={replacing}
+        schedule={schedule}
+        everyday={published && published.id !== savedId ? published.name : null}
         loading={publish.isPending}
         onConfirm={confirmPublish}
         onCancel={() => {

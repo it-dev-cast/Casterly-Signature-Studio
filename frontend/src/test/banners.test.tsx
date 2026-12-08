@@ -110,7 +110,7 @@ describe('Banner history & publish confirmation', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Publish New Year Campaign' }))
     const confirm = await screen.findByRole('dialog', { name: 'Publish this banner?' })
-    expect(within(confirm).getByText(/“Product Launch” is currently published/)).toBeInTheDocument()
+    expect(within(confirm).getByText(/“Product Launch” is the current everyday banner/)).toBeInTheDocument()
 
     await user.click(within(confirm).getByRole('button', { name: 'Cancel' }))
     expect(mocked.bannersApi.publish).not.toHaveBeenCalled()
@@ -118,6 +118,21 @@ describe('Banner history & publish confirmation', () => {
     await user.click(screen.getByRole('button', { name: 'Publish New Year Campaign' }))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Publish Banner' }))
     expect(mocked.bannersApi.publish).toHaveBeenCalledWith(2)
+  })
+
+  it('a banner with dates is published without replacing the everyday banner', async () => {
+    const live = makeBanner({ id: 1, name: 'Everyday', status: 'PUBLISHED', effective_status: 'PUBLISHED', is_current: true })
+    const festival = makeBanner({ id: 5, name: 'Sankranthi', start_date: '2027-01-13T18:30:00Z', end_date: '2027-01-15T18:25:00Z' })
+    mocked.bannersApi.list.mockResolvedValue([stripHtml(live), stripHtml(festival)])
+    mocked.bannersApi.get.mockResolvedValue(live)
+    renderApp('/admin/banners', { token: 'tok' })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Publish Sankranthi' }))
+    const confirm = await screen.findByRole('dialog', { name: 'Publish this banner?' })
+    expect(within(confirm).getByText(/“Everyday” stays published and comes back/)).toBeInTheDocument()
+    expect(within(confirm).queryByText(/will be unpublished automatically/)).not.toBeInTheDocument()
+    expect(screen.getByText('In signatures now')).toBeInTheDocument()
   })
 
   it('only offers valid actions per status', async () => {

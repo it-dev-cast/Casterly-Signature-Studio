@@ -159,3 +159,54 @@ def test_preview_unsaved_banner_uses_shared_renderer(client, admin_headers):
 def test_current_banner_none_when_nothing_published(client, admin_headers):
     create_banner(client, admin_headers)
     assert current_banner(client, admin_headers) is None
+
+
+# --- Scheduled campaign banners (08 Dec 2026) ---------------------------------------------
+def test_campaign_published_ahead_keeps_the_everyday_banner(client, admin_headers):
+    everyday = create_banner(client, admin_headers, "Everyday")
+    publish(client, admin_headers, everyday["id"])
+    start = datetime.now(timezone.utc) + timedelta(days=30)
+    festival = create_banner(client, admin_headers, "Sankranthi", start_date=_iso(start), end_date=_iso(start + timedelta(days=2)))
+    r = publish(client, admin_headers, festival["id"])
+    assert r.status_code == 200 and r.json()["data"]["effective_status"] == "SCHEDULED"
+    statuses = {x["name"]: x["status"] for x in client.get("/api/banners", headers=admin_headers).json()["data"]}
+    assert statuses == {"Everyday": "PUBLISHED", "Sankranthi": "PUBLISHED"}
+    assert current_banner(client, admin_headers)["name"] == "Everyday"
+
+
+def test_running_campaign_wins_and_everyday_returns(client, db, admin_headers):
+    from app.database.models import Banner
+    from app.modules.banners.services.banner_service import get_current_published_banner
+
+    everyday = create_banner(client, admin_headers, "Everyday")
+    publish(client, admin_headers, everyday["id"])
+    now = datetime.now(timezone.utc)
+    festival = create_banner(client, admin_headers, "Festival", start_date=_iso(now - timedelta(hours=1)), end_date=_iso(now + timedelta(days=1)))
+    publish(client, admin_headers, festival["id"])
+    assert current_banner(client, admin_headers)["name"] == "Festival"
+    assert get_current_published_banner(db, now + timedelta(days=2)).name == "Everyday"
+    assert get_current_published_banner(db, now - timedelta(days=1)).name == "Everyday"
+    assert db.get(Banner, everyday["id"]).status.value == "PUBLISHED"
+
+
+def test_overlapping_campaigns_rejected(client, admin_headers):
+    start = datetime.now(timezone.utc) + timedelta(days=10)
+    a = create_banner(client, admin_headers, "A", start_date=_iso(start), end_date=_iso(start + timedelta(days=3)))
+    publish(client, admin_headers, a["id"])
+    b = create_banner(client, admin_headers, "B", start_date=_iso(start + timedelta(days=2)), end_date=_iso(start + timedelta(days=5)))
+    r = publish(client, admin_headers, b["id"])
+    assert r.status_code == 409 and r.json()["error"]["code"] == "BANNER_DATES_OVERLAP"
+    c = create_banner(client, admin_headers, "C", start_date=_iso(start + timedelta(days=3)), end_date=_iso(start + timedelta(days=4)))
+    assert publish(client, admin_headers, c["id"]).status_code == 200  # back-to-back is fine
+
+
+def test_editing_published_banner_keeps_the_rules(client, admin_headers):
+    everyday = create_banner(client, admin_headers, "Everyday")
+    publish(client, admin_headers, everyday["id"])
+    start = datetime.now(timezone.utc) + timedelta(days=10)
+    festival = create_banner(client, admin_headers, "Festival", start_date=_iso(start), end_date=_iso(start + timedelta(days=1)))
+    publish(client, admin_headers, festival["id"])
+    # Clearing the festival's dates would make two everyday banners.
+    r = client.put(f"/api/banners/{festival['id']}", json=banner_payload(name="Festival", start_date=None, end_date=None), headers=admin_headers)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "STANDING_BANNER_EXISTS"
+    assert client.get(f"/api/banners/{festival['id']}", headers=admin_headers).json()["data"]["start_date"] is not None
