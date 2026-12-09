@@ -15,7 +15,7 @@ from app.modules.platform.routes import audit, overview, settings, uploads
 from app.modules.identity.routes import auth
 from app.modules.banners.routes import banners, live_banner
 from app.modules.employees.routes import employees
-from app.modules.outlook.routes import installer, outlook_addin, setup
+from app.modules.outlook.routes import app_icon, installer, outlook_addin, setup
 from app.modules.integrations.routes import integrations
 from app.modules.signatures.routes import signatures, templates
 from app.core.config import get_settings
@@ -105,6 +105,7 @@ def create_app() -> FastAPI:
     app.include_router(api, prefix="/api/v1", include_in_schema=False)
     app.include_router(live_banner.router)  # public /banner/current(.png)
     app.include_router(outlook_addin.router)  # public Outlook add-in files + signature
+    app.include_router(app_icon.router)  # app icon from Nexus Core, before the /static mount
     app.include_router(setup.public_router)  # public /setup/<key> page for employees
 
     upload_dir = Path(config.upload_dir)

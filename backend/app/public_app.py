@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app import branding
-from app.modules.outlook.routes import installer, outlook_addin, setup
+from app.modules.outlook.routes import app_icon, installer, outlook_addin, setup
 from app.modules.banners.routes import live_banner
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
@@ -38,6 +38,7 @@ def create_public_app() -> FastAPI:
     register_exception_handlers(app)
 
     app.include_router(outlook_addin.router)
+    app.include_router(app_icon.router)  # app icon from Nexus Core, before the /static mount
     app.include_router(live_banner.router)
     app.include_router(installer.public_router, prefix="/api")
     app.include_router(setup.public_router)
