@@ -1,4 +1,5 @@
 import { Eye, EyeOff, LogIn } from 'lucide-react'
+import { AppFooter } from '../components/common/CasterlyProduct'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { CompanyBrand } from '../components/common/CompanyBrand'
@@ -144,6 +145,7 @@ export function LoginPage() {
             <Alert>Sign-in is not available right now. Contact your administrator.</Alert>
           )}
         </div>
+        <AppFooter className="mt-6" />
       </div>
     </div>
   )

@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, ForeignKey, Integer, String
+from sqlalchemy import Boolean, ForeignKey, Integer, String, true as sa_true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.database import Base
@@ -37,6 +37,8 @@ class Employee(TimestampMixin, Base):
     website: Mapped[str | None] = mapped_column(String(500))
     address: Mapped[str | None] = mapped_column(String(300))
     profile_photo_url: Mapped[str | None] = mapped_column(String(500))
+    # Set by an admin: False leaves the photo out of this person's signature.
+    show_photo: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sa_true(), nullable=False)
 
     linkedin_url: Mapped[str | None] = mapped_column(String(500))
     twitter_url: Mapped[str | None] = mapped_column(String(500))

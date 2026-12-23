@@ -57,3 +57,5 @@ class SignatureContext:
     banner: BannerView | None = None
     disclaimer: str | None = None
     logo: LogoView | None = None  # shown at the right, just above the banner
+    # Public address of Signature Studio, for images it serves itself (e.g. contact icons).
+    asset_base_url: str = ""

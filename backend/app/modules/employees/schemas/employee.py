@@ -19,6 +19,7 @@ class EmployeeFields(BaseModel):
     mobile: str | None = None
     website: str | None = None
     profile_photo_url: str | None = None
+    show_photo: bool = True  # admin only: photo in the signature
     linkedin_url: str | None = None
     twitter_url: str | None = None
     instagram_url: str | None = None
@@ -97,6 +98,7 @@ class EmployeeRead(ORMModel):
     website: str | None
     address: str | None = None  # read-only here: set only by the Nexus Core sync
     profile_photo_url: str | None
+    show_photo: bool = True
     linkedin_url: str | None
     twitter_url: str | None
     instagram_url: str | None

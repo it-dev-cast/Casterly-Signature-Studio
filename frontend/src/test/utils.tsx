@@ -32,6 +32,7 @@ export function makeEmployee(overrides: Partial<Employee> = {}): Employee {
     twitter_url: null,
     instagram_url: null,
     other_social_url: null,
+    show_photo: true,
     is_active: true,
     has_login: true,
     managed_by_nexus: false,

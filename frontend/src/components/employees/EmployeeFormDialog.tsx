@@ -16,7 +16,7 @@ type Values = Record<
   | 'email' | 'phone' | 'mobile' | 'website' | 'profile_photo_url' | 'linkedin_url' | 'twitter_url'
   | 'instagram_url' | 'other_social_url' | 'password',
   string
-> & { is_active: boolean }
+> & { is_active: boolean; show_photo: boolean }
 
 function initialValues(e?: Employee | null): Values {
   return {
@@ -38,6 +38,7 @@ function initialValues(e?: Employee | null): Values {
     other_social_url: e?.other_social_url ?? '',
     password: '',
     is_active: e?.is_active ?? true,
+    show_photo: e?.show_photo ?? true,
   }
 }
 
@@ -83,6 +84,7 @@ function toInput(v: Values): EmployeeInput {
     instagram_url: orNull(v.instagram_url),
     other_social_url: orNull(v.other_social_url),
     is_active: v.is_active,
+    show_photo: v.show_photo,
     password: v.password ? v.password : null,
   }
 }
@@ -132,7 +134,7 @@ export function EmployeeFormDialog({ employee, onClose, onSaved }: Props) {
   const locked = (key: string) => fromNexus && (NEXUS_SYNCED_FIELDS as readonly string[]).includes(key)
   // Photos copied from Nexus Core are stored as /uploads/photos/nexus-... (see backend nexus_sync.py).
   const photoFromNexus = fromNexus && values.profile_photo_url.startsWith('/uploads/photos/nexus-')
-  const field = (key: keyof Omit<Values, 'is_active'>, label: string, extra: Record<string, unknown> = {}) => (
+  const field = (key: keyof Omit<Values, 'is_active' | 'show_photo'>, label: string, extra: Record<string, unknown> = {}) => (
     <TextField
       label={label}
       value={values[key]}
@@ -225,6 +227,12 @@ export function EmployeeFormDialog({ employee, onClose, onSaved }: Props) {
               hint={fromNexus ? 'Square images work best. A photo added in Nexus Core replaces this one.' : 'Square images work best.'}
             />
           )}
+          <Toggle
+            label="Show photo in signature"
+            description="Turn off to leave this person's photo out of their email signature."
+            checked={values.show_photo}
+            onChange={set('show_photo')}
+          />
         </FormSection>
 
         <FormSection title="Social links" description="All optional. Use full URLs.">

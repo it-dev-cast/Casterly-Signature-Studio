@@ -26,6 +26,8 @@ export interface Employee {
   website: string | null
   address: string | null
   profile_photo_url: string | null
+  /** Admin only: false leaves the photo out of the signature. */
+  show_photo: boolean
   linkedin_url: string | null
   twitter_url: string | null
   instagram_url: string | null
@@ -83,6 +85,8 @@ export interface EmployeeInput {
   mobile: string | null
   website: string | null
   profile_photo_url: string | null
+  /** Admin only: false leaves the photo out of the signature. */
+  show_photo: boolean
   linkedin_url: string | null
   twitter_url: string | null
   instagram_url: string | null

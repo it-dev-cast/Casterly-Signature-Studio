@@ -11,7 +11,7 @@ from app.modules.platform.services.storage_service import check_new_image_ref
 
 _PROFILE_FIELDS = [
     "employee_code", "first_name", "last_name", "display_name", "designation", "department",
-    "company", "email", "phone", "mobile", "website", "profile_photo_url", "linkedin_url",
+    "company", "email", "phone", "mobile", "website", "profile_photo_url", "show_photo", "linkedin_url",
     "twitter_url", "instagram_url", "other_social_url", "is_active",
 ]
 

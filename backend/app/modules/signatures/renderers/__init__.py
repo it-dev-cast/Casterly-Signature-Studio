@@ -6,7 +6,7 @@ here. Admins can then create templates that use the new layout.
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from app.modules.signatures.renderers import classic, minimal
+from app.modules.signatures.renderers import classic, contact, minimal
 from app.modules.signatures.renderers.context import SignatureContext
 
 
@@ -24,6 +24,13 @@ LAYOUTS: dict[str, Layout] = {
         "Classic",
         "Photo, accent divider, full contact details and social links.",
         classic.render,
+    ),
+    "contact": Layout(
+        "contact",
+        "Contact icons",
+        "Photo, name, designation and company, then phone, email, website and address with icons; "
+        "banner below. The Casterly standard.",
+        contact.render,
     ),
     "minimal": Layout(
         "minimal",
