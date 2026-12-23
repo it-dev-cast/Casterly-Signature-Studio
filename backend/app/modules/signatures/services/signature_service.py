@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 from sqlalchemy.orm import Session
 
 from app import branding
+from app.core.config import get_settings
 from app.database.models import AppSettings, Banner, Employee, SignatureTemplate
 from app.database.types import utcnow
 from app.modules.signatures.renderers import render_layout
@@ -64,7 +65,9 @@ def employee_view(employee: Employee, app_settings: AppSettings | None) -> Emplo
         website=employee.website or (app_settings.company_website if app_settings else None),
         address=", ".join(p.strip() for p in (employee.address or "").splitlines() if p.strip()) or None,
         # A square PNG made on the server: classic Outlook can't crop or convert images itself.
-        photo_src=resolve_public_url(signature_photo_path(employee.profile_photo_url)),
+        # The admin can leave a person's photo out of their signature (show_photo).
+        photo_src=resolve_public_url(signature_photo_path(employee.profile_photo_url))
+        if getattr(employee, "show_photo", True) else None,
         socials=socials,
     )
 
@@ -147,6 +150,7 @@ def render_signature_html(
         banner=banner_view,
         disclaimer=app_settings.legal_disclaimer if app_settings else None,
         logo=logo_view(app_settings),
+        asset_base_url=get_settings().public_base_url,
     )
     return render_layout(ctx)
 

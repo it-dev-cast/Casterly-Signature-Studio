@@ -16,11 +16,11 @@ from app.modules.platform.services.storage_service import get_storage
 
 logger = logging.getLogger(__name__)
 
-SIZE = 128  # pixels in the file: twice the 64px shown, so it stays sharp on high-DPI screens
+SIZE = 240  # pixels in the file: twice the largest size shown (120px), so it stays sharp on high-DPI screens
 BACKGROUND = (255, 255, 255)  # padding around a photo that isn't square, and behind transparency
 # Part of every copy's file name. Change it whenever the picture's look changes, so no old copy
 # is reused and Outlook / Microsoft's image proxy fetch the new one instead of a cached image.
-STYLE = "sq2"
+STYLE = "sq3"
 
 
 def square_photo_png(data: bytes) -> bytes:

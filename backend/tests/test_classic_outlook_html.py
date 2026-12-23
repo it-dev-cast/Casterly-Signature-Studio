@@ -20,7 +20,7 @@ from tests.conftest import create_banner, legacy_banner, make_employee, publish
 EMPLOYEE = EmployeeView(
     name="Pia Photo", designation="Designer", department="Design", company="Casterly",
     email="pia@company.com", phone="+1 555 0100", website="https://casterly.example",
-    address="1 Main Street, Springfield", photo_src="https://sig.test/uploads/photos/sig/pia-1-sq2.png",
+    address="1 Main Street, Springfield", photo_src="https://sig.test/uploads/photos/sig/pia-1-sq3.png",
     socials=[("LinkedIn", "https://linkedin.example/pia")],
 )
 BANNER = BannerView(title="Launch", image_src="https://sig.test/banner/current.png?v=1-2",
@@ -31,7 +31,8 @@ LOGO = LogoView(src="https://sig.test/static/brand/casterly-logo.png", alt="Cast
 def _render(layout: str, *, photo=True, logo=True, banner=True) -> str:
     emp = EMPLOYEE if photo else EmployeeView(**{**EMPLOYEE.__dict__, "photo_src": None})
     ctx = SignatureContext(employee=emp, style=TemplateStyle(layout=layout), banner=BANNER if banner else None,
-                           disclaimer="Confidential.", logo=LOGO if logo else None)
+                           disclaimer="Confidential.", logo=LOGO if logo else None,
+                           asset_base_url="https://sig.test")
     return LAYOUTS[layout].render(ctx)
 
 
@@ -156,27 +157,27 @@ GREEN, WHITE = (0, 160, 0), (255, 255, 255)
 
 
 def test_wide_photo_is_fitted_whole_with_white_bars_above_and_below():
-    with _photo((300, 100), fmt="WEBP") as out:  # 3:1 -> 128x43, centred
-        assert out.format == "PNG" and out.size == (128, 128)
+    with _photo((300, 100), fmt="WEBP") as out:  # 3:1 -> 240x80, centred
+        assert out.format == "PNG" and out.size == (240, 240)
         assert out.mode == "RGB"  # no alpha channel at all, so no transparent corners
-        for xy in ((0, 0), (127, 0), (0, 127), (127, 127), (64, 20), (64, 107)):
+        for xy in ((0, 0), (239, 0), (0, 239), (239, 239), (120, 37), (120, 202)):
             assert out.getpixel(xy) == WHITE, xy  # white padding and square corners
-        for xy in ((0, 64), (127, 64), (64, 64)):  # not cropped: reaches both side edges
+        for xy in ((0, 120), (239, 120), (120, 120)):  # not cropped: reaches both side edges
             assert _near(out.getpixel(xy), GREEN), xy
-        rows = [y for y in range(128) if _near(out.getpixel((64, y)), GREEN)]
-        assert 41 <= len(rows) <= 45 and abs((rows[0] + rows[-1]) / 2 - 63.5) <= 1  # centred
+        rows = [y for y in range(240) if _near(out.getpixel((120, y)), GREEN)]
+        assert 78 <= len(rows) <= 82 and abs((rows[0] + rows[-1]) / 2 - 119.5) <= 1  # centred
 
 
 def test_tall_photo_is_fitted_whole_with_white_bars_left_and_right():
-    with _photo((90, 120), fmt="JPEG") as out:  # 3:4 -> 96x128, centred
-        assert out.size == (128, 128) and out.mode == "RGB"
-        assert out.getpixel((5, 64)) == WHITE and out.getpixel((122, 64)) == WHITE
-        assert _near(out.getpixel((64, 0)), GREEN) and _near(out.getpixel((64, 127)), GREEN)  # top and bottom kept
+    with _photo((90, 120), fmt="JPEG") as out:  # 3:4 -> 180x240, centred
+        assert out.size == (240, 240) and out.mode == "RGB"
+        assert out.getpixel((10, 120)) == WHITE and out.getpixel((229, 120)) == WHITE
+        assert _near(out.getpixel((120, 0)), GREEN) and _near(out.getpixel((120, 239)), GREEN)  # top and bottom kept
 
 
 def test_square_photo_fills_the_square():
     with _photo((500, 500)) as out:
-        assert out.size == (128, 128) and out.getpixel((0, 0)) == GREEN and out.getpixel((127, 127)) == GREEN
+        assert out.size == (240, 240) and out.getpixel((0, 0)) == GREEN and out.getpixel((239, 239)) == GREEN
 
 
 def test_transparent_photo_is_flattened_onto_white():
@@ -186,7 +187,7 @@ def test_transparent_photo_is_flattened_onto_white():
     img.save(buf, format="PNG")
     with Image.open(io.BytesIO(square_photo_png(buf.getvalue()))) as out:
         assert out.mode == "RGB" and out.getpixel((0, 0)) == (255, 255, 255)
-        assert out.getpixel((64, 64)) == (10, 20, 30)
+        assert out.getpixel((120, 120)) == (10, 20, 30)
 
 
 def test_signature_photo_path_makes_one_cached_copy():
@@ -194,7 +195,7 @@ def test_signature_photo_path_makes_one_cached_copy():
     path = signature_photo_path(stored)
     # The style suffix keeps older (round, cropped) copies from being reused or served from
     # Outlook's cache.
-    assert STYLE == "sq2" and re.fullmatch(r"/uploads/photos/sig/cache-test-\d+-sq2\.png", path)
+    assert STYLE == "sq3" and re.fullmatch(r"/uploads/photos/sig/cache-test-\d+-sq3\.png", path)
     made = Path(get_settings().upload_dir) / path.removeprefix("/uploads/")
     first_mtime = made.stat().st_mtime_ns
     assert signature_photo_path(stored) == path and made.stat().st_mtime_ns == first_mtime
@@ -214,11 +215,11 @@ def test_addin_signature_has_square_photo_and_sized_banner(client, db, admin_hea
                   email="rae@company.com", profile_photo_url=photo, with_login=False)
     html = client.get("/api/outlook/signature?email=rae@company.com").text
     assert 'width="480" height="1"' in html  # no banner published: the 1200x2 blank strip
-    photo_src = re.search(r'<img src="(https://sig\.test/uploads/photos/sig/addin-pia-\d+-sq2\.png)"', html).group(1)
+    photo_src = re.search(r'<img src="(https://sig\.test/uploads/photos/sig/addin-pia-\d+-sq3\.png)"', html).group(1)
     r = client.get(photo_src.removeprefix("https://sig.test"))
     assert r.status_code == 200
     with Image.open(io.BytesIO(r.content)) as served:
-        assert served.format == "PNG" and served.size == (128, 128) and served.mode == "RGB"
+        assert served.format == "PNG" and served.size == (240, 240) and served.mode == "RGB"
 
     image = _write_upload("banners/wide.png", _png((960, 240)))
     publish(client, admin_headers, create_banner(client, admin_headers, "Wide", image_url=image)["id"])
@@ -262,6 +263,9 @@ def test_logo_size_comes_from_the_file_with_its_aspect_ratio(tmp_path, monkeypat
 @pytest.mark.parametrize("layout", LAYOUTS)
 def test_logo_is_shown_at_its_own_size_in_a_cell_that_fits_it(layout):
     html = _render(layout)
+    if layout == "contact":  # the Casterly standard has no logo: the banner carries it
+        assert "casterly-logo" not in html
+        return
     img = re.search(r'<img src="https://sig\.test/static/brand/casterly-logo\.png"[^>]*>', html).group(0)
     assert f'width="{LOGO.width}" height="{LOGO.height}"' in img
     assert f"width:{LOGO.width}px;height:{LOGO.height}px;" in img

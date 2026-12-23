@@ -17,6 +17,7 @@ import {
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { PRODUCT_LOGO, PRODUCT_MARK } from '../components/common/CompanyBrand'
+import { CasterlyProduct } from '../components/common/CasterlyProduct'
 import { Avatar } from '../components/ui/Misc'
 import { Spinner } from '../components/ui/Spinner'
 import { hueFor, type HueName } from '@/design-system/components/shell/hues'
@@ -195,6 +196,7 @@ function ProfileCard({ collapsed }: { collapsed: boolean }) {
 
   return (
     <div className={cn('border-t border-slate-200 bg-slate-100/70 dark:border-gray-800 dark:bg-white/[0.03]', collapsed ? 'px-2 py-3' : 'p-3')}>
+      <div className="mb-3"><CasterlyProduct collapsed={collapsed} /></div>
       {!collapsed && <p className="mb-2 px-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">Account</p>}
       <div className={cn('rounded-xl border border-slate-200/80 bg-white dark:border-gray-800 dark:bg-gray-900', collapsed ? 'mx-auto flex w-12 flex-col items-center gap-1 py-2' : 'flex items-center gap-3 p-2')}>
         <Avatar name={displayName || 'User'} src={employee?.profile_photo_url} size={32} />

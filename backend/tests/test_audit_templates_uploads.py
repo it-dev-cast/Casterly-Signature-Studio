@@ -84,7 +84,7 @@ def test_update_template(client, admin_headers):
     r = client.put(f"/api/templates/{t['id']}", json={**TEMPLATE, "show_photo": False}, headers=admin_headers)
     assert r.status_code == 200 and r.json()["data"]["show_photo"] is False
     layouts = client.get("/api/templates/layouts", headers=admin_headers).json()["data"]
-    assert {l["key"] for l in layouts} == {"classic", "minimal"}
+    assert {l["key"] for l in layouts} == {"classic", "contact", "minimal"}
 
 
 # ----------------------------------------------------------------- uploads --
